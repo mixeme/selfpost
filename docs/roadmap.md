@@ -29,7 +29,7 @@ directory).
 | ID | Topic | Status | Progress | Plan |
 |---|---|---|---|---|
 | security-audit-2026-10-17 | Stage H of the 2026-10-17 security audit: the test server's host (S1, S2, S5) and its DNS (S3) | stages 0-6 shipped `2.14.4`, the product side of S3 `2.15.0`; stage H the owner's | 27/29 | [security-audit-2026-10-17.md](security-audit-2026-10-17.md) § Stage H |
-| go-milter-upstream | An issue and a PR for go-milter: its header map outlives a message and is unbounded | prepared 2026-10-16, the owner posts | — | [third_party/go-milter/PATCHES.md](../third_party/go-milter/PATCHES.md) |
+| go-milter-upstream | An issue and a PR for go-milter: its header map outlives a message and is unbounded | merged 2026-11-24; the switch on upstream's next release, then the `NoHeaderMap` follow-up | — | [third_party/go-milter/PATCHES.md](../third_party/go-milter/PATCHES.md) |
 
 After a context reset, pick an item marked `agreed` or `in progress`, then work
 the **Implementation checklist** in its linked plan. The `Progress` column above
@@ -77,6 +77,17 @@ GitHub account (nothing is sent from this side):
   break backends that read the map).
 
 **Done when:** the texts and the branch are ready for the owner to post.
+
+*Posted and merged (2026-11-24):* the owner posted [issue
+#38](https://github.com/emersion/go-milter/issues/38) and [PR
+#39](https://github.com/emersion/go-milter/pull/39) from his account
+(`dev/upstream-pr/`); emersion merged the PR the same day (`ecca1f2`),
+closing the issue, with no comments or requests. What is left, with the
+topic resting by the owner's decision of the same day: when upstream tags a
+release with the fix, `third_party/go-milter` and the `replace` in `go.mod`
+go (that release also carries v0.5.0's unrelated packet-parsing and panic
+fixes); after SelfPost is on upstream, the issue's offer of a `NoHeaderMap`
+option may be followed up as a second PR - until then it is not raised.
 
 *Prepared (2026-10-16):* in `dev/upstream-pr` (not in git): `ISSUE.md`,
 `PR.md`, a README with the steps, and a clone of go-milter on branch
