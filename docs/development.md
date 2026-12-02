@@ -3,7 +3,8 @@
 **What this file is.** How to build, test, document, and ship changes. Open
 work lives in [roadmap.md](roadmap.md) and linked
 [plans/](plans/). Product boundaries: [product.md](product.md). As-built layout:
-[architecture.md](architecture.md).
+[architecture.md](architecture.md). The maintainer's standing working
+agreement for agents — [AGENTS.md](../AGENTS.md).
 
 ---
 
@@ -11,7 +12,8 @@ work lives in [roadmap.md](roadmap.md) and linked
 
 After `/clear` or a fresh chat:
 
-1. Read this file (process, docs rules, model routing).
+1. Read [AGENTS.md](../AGENTS.md) (the maintainer's working agreement) and
+   this file (process, docs rules, model routing).
 2. Open [roadmap.md](roadmap.md) for the index of open work; follow the linked
    plan file for the active item. Accepted risks — [security.md](security.md);
    as-built — [architecture.md](architecture.md).
