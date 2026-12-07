@@ -163,7 +163,8 @@ trial](docs/guide.md#local-trial) in the operator guide.
 Production layout: one `docker-compose.yml`, a `.env`, persistent `./data`, and
 TLS PEM files at `./certs` (read by Postfix on 465/587). The panel is reached
 only through a reverse proxy on 443 — port 8080 is bound to localhost in the
-default compose file.
+default compose file (`PANEL_BIND`/`PANEL_PORT` in `.env` move that publish,
+see the guide's [Ports](docs/guide.md#ports)).
 
 Full walkthrough — fetching the base files, setting up a reverse proxy and
 TLS (Apache/nginx/Caddy/Traefik), starting the container, and wiring up

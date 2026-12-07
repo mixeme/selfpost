@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+### Changed
+
+- **The panel's published address and port come from `.env`.** The compose
+  file's panel line was fixed at `127.0.0.1:8080:8080`; it is now
+  `${PANEL_BIND:-127.0.0.1}:${PANEL_PORT:-8080}:8080`. A deployment whose
+  reverse proxy sits outside the host (another machine or Docker network)
+  sets `PANEL_BIND=0.0.0.0` — the panel then answers plain HTTP on every
+  interface, so the network must be trusted and the proxy named in
+  `TRUSTED_PROXY_CIDR`; `PANEL_PORT` moves the host-side port. The defaults
+  keep the old behaviour, and the container side stays 8080, which the
+  image's healthcheck probes. Documented in guide.md § *Ports* and
+  `.env.example`; a deploy test holds the line.
+
 ## [2.16.18] - 2026-11-08
 
 No migration; schema 14.

@@ -201,6 +201,19 @@ listened on: refused from outside over IPv4 and from the host's public IPv4
 address; accepted and closed through `127.0.0.1`, the same proxy. IPv6 itself
 was not probed for this.
 
+The panel's own port is published the same way, but on the loopback by
+default: the compose line is
+`"${PANEL_BIND:-127.0.0.1}:${PANEL_PORT:-8080}:8080"`, so the plain-HTTP
+panel answers on the host's `127.0.0.1` only, where the reverse proxy on that
+host reaches it. `PANEL_BIND` in `.env` moves the address — `0.0.0.0` opens
+every interface, for a proxy outside this Docker network (one inside it, like
+the nginx fragment, reaches `selfpost:8080` over the compose network and
+needs no publish); the panel then answers plain HTTP on that address, so keep
+it on a network you trust and name the proxy in `TRUSTED_PROXY_CIDR`.
+`PANEL_PORT` moves the host-side port; the container side stays 8080, which
+the image's healthcheck probes. A changed port must also be given to the
+vhost's proxy target.
+
 Since `2.7.0` the image runs Postfix 3.10, whose defaults hold every
 listener - 465 and 587 as well as 25 - to two rules of SMTP: a message ends
 only at the standard `<CR><LF>.<CR><LF>` (a client that ends DATA with a
@@ -272,7 +285,8 @@ docker compose exec selfpost cat /data/setup-token
 Production layout: one `docker-compose.yml`, a `.env`, persistent `./data`, and
 TLS PEM files at `./certs` (read by Postfix on 465/587). The panel is reached
 only through a [reverse proxy](#reverse-proxy-mandatory) on 443 — port 8080 is
-bound to localhost in the default compose file.
+bound to localhost in the default compose file (`PANEL_BIND`/`PANEL_PORT` in
+`.env` move that publish, see [Ports](#ports)).
 
 | Artefact | Path |
 |---|---|

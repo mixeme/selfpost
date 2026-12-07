@@ -42,3 +42,24 @@ func TestComposeBuildContextDefaultIsNotTheParentDirectory(t *testing.T) {
 		t.Error("the build context's default is not ./source; a parent directory as the context is sent whole to the daemon")
 	}
 }
+
+// The panel's published address and port come from .env (owner, 2026-12-07):
+// a deployment whose reverse proxy is on another machine or in another Docker
+// network needs the panel published wider than the loopback, and a host that
+// already runs something on 8080 needs the host-side port moved. The defaults
+// keep the old publish, the loopback at 8080, where the reverse proxy on the
+// host reaches it (docs/guide.md § Ports). The container side stays 8080:
+// the image's HEALTHCHECK curls 127.0.0.1:8080/healthz, so another number
+// there would leave every deployment unhealthy - a failure found only at
+// runtime, on the operator's machine.
+func TestComposePanelPublishIsParameterised(t *testing.T) {
+	b, err := os.ReadFile("docker-compose.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(b, []byte("\"${PANEL_BIND:-127.0.0.1}:${PANEL_PORT:-8080}:8080\"")) {
+		t.Error(`the panel's ports entry is not "${PANEL_BIND:-127.0.0.1}:${PANEL_PORT:-8080}:8080"` +
+			": the host address and port must come from .env, and the container port" +
+			" must stay 8080 for the image's healthcheck")
+	}
+}

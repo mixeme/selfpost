@@ -108,10 +108,17 @@ services:
     ports:
       # 465 (smtps, primary) and optionally 587 (submission/STARTTLS) are
       # published directly — mail traffic bypasses Apache entirely, it only ever
-      # proxies the panel's HTTP(S). The panel itself (8080) is intentionally
-      # NOT published here: Apache reaches it over the host network at
-      # 127.0.0.1:8080 (see the vhost fragment), so the panel is never directly
-      # reachable from the internet without TLS.
+      # proxies the panel's HTTP(S). The panel itself is published on the host
+      # loopback by default — Apache reaches it there (see the vhost fragment),
+      # so the panel is never directly reachable from the internet without TLS.
+      # PANEL_BIND and PANEL_PORT in .env move that publish: PANEL_BIND=0.0.0.0
+      # opens it on every interface, for a proxy outside this compose network
+      # (one inside it, like the nginx fragment, reaches selfpost:8080
+      # directly and needs no publish) — the panel then answers plain HTTP on
+      # that address, so it must be a trusted network; PANEL_PORT changes the
+      # host-side port. The container-side port stays 8080: the image's
+      # HEALTHCHECK names it, and there is nothing between the proxy and the
+      # panel to renumber.
       - "465:465"
       # 587 is mapped even when SUBMISSION_ENABLE=false; Postfix listens only
       # when the variable is true — see docs/guide.md "Ports".
@@ -119,7 +126,7 @@ services:
       # 25 is mapped even when INBOUND_RELAY_ENABLE=false; Postfix listens only
       # when the variable is true.
       - "25:25"
-      - "127.0.0.1:8080:8080"
+      - "${PANEL_BIND:-127.0.0.1}:${PANEL_PORT:-8080}:8080"
     # Hardening. SelfPost's entrypoint runs as root to fix /data ownership
     # and normalise permissions under the shared `selfpost` group (see
     # build/entrypoint.sh) before supervisord drops the panel to an
