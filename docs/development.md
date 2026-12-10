@@ -216,12 +216,14 @@ what it relies on and where that is written, for the version the image runs
 The Debian sources of the image's versions are fetched with `apt-get source`
 inside a `debian:trixie` container (`postfix`, `cyrus-sasl2`, `supervisor`,
 `logrotate`); `dev/upstream/` (not in git) is where they are kept for
-reading, and `dev/upstream-bookworm/` holds the bookworm ones the citations
-named before `2.7.0`. `opendkim` and `sendmail` (for libmilter) are no longer
-the image's since `2.8.0`; they stay in `dev/upstream/` only as what the
-removed code and some historical comments cite (the signer's header list,
-`internal/milter/sign.go`, names OpenDKIM's). Go modules are read in the
-module cache at the version `go.mod` pins.
+reading. `opendkim` is no longer the image's since `2.8.0`; it stays in
+`dev/upstream/` only as what a historical comment cites (the signer's
+header list, `internal/milter/sign.go`, names OpenDKIM's). The bookworm
+sources the citations named before `2.7.0` are no longer kept: the
+register's line numbers are those of that old tree, and the sources are
+re-fetched with `apt-get source` in a `debian:bookworm` container if a
+closed entry is ever re-read. Go modules are read in the module cache at
+the version `go.mod` pins.
 
 The image takes `debian:trixie-slim` and installs without pinning (pinned
 Debian versions leave the mirrors), so a rebuild after a point or security

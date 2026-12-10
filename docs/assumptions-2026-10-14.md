@@ -50,8 +50,10 @@ opendkim 2.11.0~beta2-9.1+b1, cyrus-sasl2 2.1.28+dfsg1-9, supervisor
 4.2.5-3, logrotate 3.22.0-1; development.md § Code that relies on another
 component's behaviour), and the citations in the code were re-read against
 the trixie sources. This register is left as it was made: its line numbers
-and versions are those of the bookworm sources above, which are now kept
-under `dev/upstream-bookworm/` (where it says `dev/upstream/`).
+and versions are those of the bookworm sources above, which were kept
+under `dev/upstream-bookworm/` until 2026-12-10 and are now re-fetched
+with `apt-get source` in a `debian:bookworm` container if an entry is
+re-read (where it says `dev/upstream/`).
 
 With panel-dkim-signing (`2.8.0`) OpenDKIM left the image: the panel signs
 outgoing mail itself (`internal/milter/sign.go`), and `build/opendkim.conf`,
