@@ -14,7 +14,7 @@ accepted:
 
 | Artefact | Role |
 |---|---|
-| [docs/assets/panel-redesign/panel/](../assets/panel-redesign/index.html) | 33 screens — **the** reference for what each page looks like |
+| [docs/assets/panel-redesign/panel/](../assets/panel-redesign/index.html) | 38 screens — **the** reference for what each page looks like |
 | [panel/components.html](../assets/panel-redesign/panel/components.html) | every component in every state — the only parts a page may be built from |
 | [panel/outlines.json](../assets/panel-redesign/panel/outlines.json) | the component skeleton of each screen, generated from the mockups |
 | [panel/check.py](../assets/panel-redesign/panel/check.py) | the contract as a program; its rules are ported to Go tests below |

@@ -7,10 +7,10 @@ alwaysApply: false
 # Panel design contract
 
 Source of truth, in this order: the mockups in
-[docs/assets/panel-redesign/panel/](docs/assets/panel-redesign/index.html),
-the [components page](docs/assets/panel-redesign/panel/components.html),
+[docs/assets/panel-redesign/panel/](../../docs/assets/panel-redesign/index.html),
+the [components page](../../docs/assets/panel-redesign/panel/components.html),
 `panel/outlines.json`, then
-[docs/plans/panel-redesign.md](docs/plans/panel-redesign.md). Read the plan's
+[docs/plans/panel-redesign.md](../../docs/plans/panel-redesign.md). Read the plan's
 **The contract** and **Enforcement** sections before touching a template.
 
 You are implementing a finished design. You are not designing.
