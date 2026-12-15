@@ -1,10 +1,17 @@
 {{/* One message of the Outbound log (mockup out-message.html): what the journal
      recorded and the steps it went through side by side, and under both what
-     Postfix itself wrote about the message. */}}
-{{define "content"}}
-{{template "page_head" .Head}}
+     Postfix itself wrote about the message. The page and its polled fragment
+     (GET /outbound/log/{id}/fragment) share out_message_main: the columns and
+     the delivery box. The fragment carries the head and the delivery box out of
+     band, so the status tag and the mail.log lines follow the message on their
+     own. */}}
+{{define "content"}}{{template "out_message_body" .}}{{end}}
 
-<div class="columns">
+{{define "out_message_body"}}{{template "page_head" .Head}}{{template "out_message_main" .}}{{end}}
+
+{{define "out_message_poll"}}{{template "page_head" .HeadOOB}}{{template "out_message_main" .}}{{end}}
+
+{{define "out_message_main"}}<div class="columns" id="out-message-body" data-poll aria-live="polite" hx-get="{{.PollURL}}" hx-swap="outerHTML">
   <div class="column is-7">
     {{template "box_open" .Message}}
     {{template "body_open"}}
@@ -23,5 +30,4 @@
 
 {{template "box_open" .Delivery}}
 {{if .LogLines}}{{template "log_pane" .LogLines}}{{else}}{{template "empty_state" .LogEmpty}}{{end}}
-{{template "box_close"}}
-{{end}}
+{{template "box_close"}}{{end}}

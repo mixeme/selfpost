@@ -69,35 +69,57 @@ func (h *Handlers) HandleDeliveriesRows(w http.ResponseWriter, r *http.Request) 
 // The queue id used to be printed here as something to go and search the system
 // log for by hand; the search is done for the operator instead.
 func (h *Handlers) HandleDelivery(w http.ResponseWriter, r *http.Request) {
+	page, ok := h.deliveryPage(w, r)
+	if !ok {
+		return
+	}
+	h.view.Render(w, http.StatusOK, "out-message", page)
+}
+
+// HandleDeliveryFragment serves the polled part of one message's page: the
+// columns and the delivery box, with the head and the delivery box swapped in
+// out of band, so the status tag, the queue id, the history and the mail.log
+// lines follow the message on their own.
+func (h *Handlers) HandleDeliveryFragment(w http.ResponseWriter, r *http.Request) {
+	page, ok := h.deliveryPage(w, r)
+	if !ok {
+		return
+	}
+	h.view.RenderFragment(w, http.StatusOK, "out_message_poll", page.AsFragment())
+}
+
+// deliveryPage loads the page of one send-log row: the row, the reach check,
+// the facts, the log lines. ok is false when the answer was already written.
+func (h *Handlers) deliveryPage(w http.ResponseWriter, r *http.Request) (*view.OutMessage, bool) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id <= 0 {
 		http.NotFound(w, r)
-		return
+		return nil, false
 	}
 	row, err := h.store.GetSendLog(id)
 	if err != nil {
 		// A row pruned on the retention window is gone, not broken.
 		if errors.Is(err, store.ErrSendLogNotFound) {
 			http.NotFound(w, r)
-			return
+			return nil, false
 		}
 		logf("panel: delivery %d: %v", id, err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
-		return
+		return nil, false
 	}
 	p, ok := h.principal(r)
 	if !ok {
 		http.Error(w, "internal error", http.StatusInternalServerError)
-		return
+		return nil, false
 	}
 	allowed, err := h.assignedDomains(p)
 	if err != nil {
 		http.Error(w, "internal error", http.StatusInternalServerError)
-		return
+		return nil, false
 	}
 	if !p.IsGlobal() && !domainIDSet(allowed)[row.DomainID] {
 		http.NotFound(w, r)
-		return
+		return nil, false
 	}
 	row.Subject = mailhdr.DecodeSubject(row.Subject)
 	logLines, logNote := h.deliveryLog(row)
@@ -128,7 +150,7 @@ func (h *Handlers) HandleDelivery(w http.ResponseWriter, r *http.Request) {
 		// The mail.log lines for this message, and — when there are none — the
 		// reason, which is a normal outcome rather than a failure.
 		WithDeliveryLog(logLines, logNote)
-	h.view.Render(w, http.StatusOK, "out-message", page)
+	return page, true
 }
 
 // sendsAs says what the row's application may send as, in the words of a

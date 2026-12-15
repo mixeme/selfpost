@@ -272,6 +272,7 @@ func (s *Server) muxes() (public, authed *http.ServeMux) {
 	authed.HandleFunc("GET /outbound/log", h.HandleDeliveries)
 	authed.HandleFunc("GET /outbound/log/fragment", h.HandleDeliveriesRows)
 	authed.HandleFunc("GET /outbound/log/{id}", h.HandleDelivery)
+	authed.HandleFunc("GET /outbound/log/{id}/fragment", h.HandleDeliveryFragment)
 	authed.HandleFunc("GET /outbound/queue", h.HandleMailQueue)
 	authed.HandleFunc("GET /outbound/queue/fragment", h.HandleMailQueueBody)
 

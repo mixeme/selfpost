@@ -225,6 +225,8 @@ type OutMessage struct {
 	// LogEmpty says why there are no lines: a message that never reached the
 	// queue, or that predates the stored lines, is an ordinary outcome.
 	LogEmpty EmptyState
+	// PollURL is the fragment that replaces the page's changing part on its own.
+	PollURL string
 }
 
 // SendLogTag is the tag of a send-log row. A refused row says why in the tag,
@@ -278,7 +280,7 @@ func NewOutMessage(m Meta, in MessageInput) *OutMessage {
 		{Label: "Application", Value: value(in.App, in.AppHref), Mono: true},
 	}
 	history := Box{No: "02", Title: "History", Help: topicLink(HelpLog, "What the statuses mean")}
-	delivery := Box{No: "03", Title: "Delivery log", End: Rich("Lines from ", Code("mail.log"), " with this queue id")}
+	delivery := Box{No: "03", Title: "Delivery log", ID: "out-message-delivery", End: Rich("Lines from ", Code("mail.log"), " with this queue id")}
 	if in.Status == "rejected" {
 		// A refused message was never accepted and never queued: its one date
 		// is the refusal. One refused for its From: line was given a queue id
@@ -311,6 +313,7 @@ func NewOutMessage(m Meta, in MessageInput) *OutMessage {
 	return &OutMessage{
 		Meta: m,
 		Head: Head{
+			ID:      "out-message-head",
 			Crumbs:  []Crumb{{Href: in.BackHref, Label: "Outbound log"}},
 			Title:   title,
 			Compact: true,
@@ -324,6 +327,7 @@ func NewOutMessage(m Meta, in MessageInput) *OutMessage {
 		History:  history,
 		Delivery: delivery,
 		LogEmpty: EmptyState{Icon: "ti-file-text"},
+		PollURL:  outMessagePollURL(in),
 	}
 }
 
@@ -390,3 +394,31 @@ func LogLineLevel(text string) string {
 // enhanced status after "reject: <stage> from <client>[<address>]:", from
 // smtpd ("reject:") and cleanup ("milter-reject:") alike.
 var rejectCodeRe = regexp.MustCompile(`reject: \S+ from [^\]]*\]: ([45])(?:\d\d|\.\d+\.\d+) `)
+
+// outMessagePollURL is the fragment that replaces the changing part of the
+// message page on its own. It carries the log's filters and page through
+// BackHref, so the fragment renders the same way back link as the page does.
+func outMessagePollURL(in MessageInput) string {
+	frag := outboundLog + "/" + strconv.FormatInt(in.ID, 10) + "/fragment"
+	if q := strings.TrimPrefix(in.BackHref, "/outbound/log"); q != in.BackHref {
+		if i := strings.IndexByte(q, '?'); i >= 0 {
+			frag += q[i:]
+		}
+	}
+	return frag
+}
+
+// HeadOOB is the head as the polled fragment carries it: the same head, marked
+// to be swapped into the page by its id. The page itself never has the mark.
+func (p *OutMessage) HeadOOB() Head {
+	h := p.Head
+	h.OOB = true
+	return h
+}
+
+// AsFragment marks the parts of the message page that the fragment swaps in by
+// their ids, so the page's own render (the page itself) does not.
+func (p *OutMessage) AsFragment() *OutMessage {
+	p.Delivery.OOB = true
+	return p
+}

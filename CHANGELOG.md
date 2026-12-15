@@ -7,6 +7,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ### Fixed
 
+- **The page of one message in the Outbound log now follows the message.**
+  It was rendered once and stayed at "queued" with an empty delivery log
+  until a manual reload, although the tailer fills in the queue id and the
+  status within seconds — the e2e test worked around it by re-reading the
+  page. The columns and the delivery box now poll their fragment, and the
+  head's status tag and the mail.log lines ride along out of band.
+
 - **The TLS certificate card tells a missing file from an unreadable one.**
   Both made `CheckCertificate` answer the same "Could not read the
   certificate at …", and a fresh deployment whose `certs/` was not filled

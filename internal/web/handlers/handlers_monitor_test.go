@@ -490,7 +490,7 @@ func getBodyAs(t *testing.T, h http.HandlerFunc, target string, p auth.Principal
 	req := httptest.NewRequest(http.MethodGet, target, nil)
 	req = auth.RequestWithPrincipal(req, p)
 	if rest, ok := strings.CutPrefix(req.URL.Path, "/outbound/log/"); ok && rest != "fragment" {
-		req.SetPathValue("id", rest)
+		req.SetPathValue("id", strings.TrimSuffix(rest, "/fragment"))
 	}
 	h(rec, req)
 	if rec.Code != http.StatusOK {
@@ -606,4 +606,13 @@ func TestDeliveryPageBouncedUsesRetryPolicy(t *testing.T) {
 	if !strings.Contains(out, "gave up after 2 days in the queue") {
 		t.Errorf("bounced history does not use the fixture lifetime:\n%s", out)
 	}
+}
+
+// The message page polls its changing part on its own, the way the log list
+// does: the fragment carries the head and the delivery box out of band.
+func TestDeliveryFragmentPolls(t *testing.T) {
+	h, row := serverWithDelivery(t)
+	body := getBody(t, h.HandleDeliveryFragment, "/outbound/log/"+itoa(row.ID)+"/fragment")
+	has(t, "delivery fragment", body, `id="out-message-body"`, `data-poll`,
+		`hx-get="/outbound/log/`+itoa(row.ID)+`/fragment"`, `hx-swap-oob="true"`)
 }

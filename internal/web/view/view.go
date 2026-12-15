@@ -77,6 +77,7 @@ var fragmentFiles = map[string]string{
 	"system_log_body": "templates/system_log_body.html",
 	"health_body":     "templates/health_body.html",
 	"overview_poll":   "templates/overview_cards.html",
+	"out_message_poll": "templates/out_message.html",
 }
 
 // New parses embedded templates. version is stamped into every page footer.

@@ -170,7 +170,7 @@ list, an action under the thing it changes.
 | out-domain-delete | `GET, POST /outbound/domains/{id}/delete` | `/domains/{id}/delete` |
 | out-app | `GET, POST /outbound/domains/{id}/applications/new` · `GET, POST …/applications/{aid}` · `POST …/{aid}/ratelimit/recalc` · `POST …/{aid}/delete` | `POST /domains/{id}/applications` · `POST /applications/{aid}/mode`, `/authips`, `/ratelimit` · `…/recalc` · `…/delete` |
 | out-app-created | the response of `POST …/applications/new` and `POST …/{aid}/password`; no GET path, `Cache-Control: no-store` | a card on `/domains/{id}` after the POST |
-| out-log · out-message | `GET /outbound/log` · `GET /outbound/log/{id}` | `/deliveries` · `/deliveries/{id}` |
+| out-log · out-message | `GET /outbound/log` · `GET /outbound/log/{id}` · `GET /outbound/log/{id}/fragment` | `/deliveries` · `/deliveries/{id}` |
 | out-queue | `GET /outbound/queue` | `/mail-queue` |
 | dmarc · dmarc-domain · dmarc-report | `GET /outbound/dmarc` · `…/dmarc/domains/{id}` · `…/dmarc/reports/{id}` | `/dmarc/…` |
 | in-domains · in-domain | `GET, POST /inbound/domains` · `GET /inbound/domains/{id}` · `POST …/dns-recheck`, `…/upstream`, `…/recipients` | `/inbound` · `/inbound/{id}/…` |
