@@ -5,6 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+## [2.16.19] - 2026-12-15
+No migration; schema 14.
+
 ### Fixed
 
 - **The page of one message in the Outbound log now follows the message.**
