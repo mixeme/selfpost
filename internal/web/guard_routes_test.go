@@ -37,7 +37,7 @@ var routes = struct{ always, inbound, dmarc []string }{
 		"POST /outbound/domains/{id}/applications/{aid}/password",
 		"POST /outbound/domains/{id}/applications/{aid}/ratelimit/recalc",
 		"POST /outbound/domains/{id}/applications/{aid}/delete",
-		"GET /outbound/log", "GET /outbound/log/fragment", "GET /outbound/log/{id}",
+		"GET /outbound/log", "GET /outbound/log/fragment", "GET /outbound/log/{id}", "GET /outbound/log/{id}/fragment",
 		"GET /outbound/queue", "GET /outbound/queue/fragment",
 		"GET /server/log", "GET /server/log/fragment",
 		"GET /server/backup", "POST /server/backup", "POST /server/backup/import",
