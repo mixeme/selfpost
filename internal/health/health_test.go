@@ -103,6 +103,16 @@ func TestCheckCertificate(t *testing.T) {
 
 	if got := CheckCertificate(filepath.Join(dir, "absent.pem"), now); got.Status != StatusError {
 		t.Errorf("missing certificate: status %q", got.Status)
+	} else if !strings.Contains(got.Detail, "No certificate file at") {
+		t.Errorf("a missing file is told apart from an unreadable one: %q", got.Detail)
+	}
+
+	// The directory itself exists but is not a file the panel can read: the
+	// other branch, which keeps its own message.
+	if got := CheckCertificate(dir, now); got.Status != StatusError {
+		t.Errorf("unreadable certificate: status %q", got.Status)
+	} else if !strings.Contains(got.Detail, "Could not read the certificate at") {
+		t.Errorf("an unreadable file keeps its own message: %q", got.Detail)
 	}
 
 	junk := filepath.Join(dir, "junk.pem")

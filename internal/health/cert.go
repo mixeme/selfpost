@@ -240,7 +240,15 @@ func CheckCertificate(path string, now time.Time) Certificate {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		c.Status = StatusError
-		c.Detail = fmt.Sprintf("Could not read the certificate at %s.", path)
+		// A file that is not there and one the panel may not read are told
+		// apart: they have different fixes, and the first is what a fresh
+		// deployment shows before certs/ is filled (build/postfix-config.sh:
+		// with no pair, the master starts and TLS on 465 fails).
+		if os.IsNotExist(err) {
+			c.Detail = fmt.Sprintf("No certificate file at %s. Put fullchain.pem and privkey.pem in certs/ (guide § Reverse proxy); until they are there, TLS on 465 and 587 fails.", path)
+		} else {
+			c.Detail = fmt.Sprintf("Could not read the certificate at %s.", path)
+		}
 		return c
 	}
 	leaf, err := parseLeaf(data)

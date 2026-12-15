@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+### Fixed
+
+- **The TLS certificate card tells a missing file from an unreadable one.**
+  Both made `CheckCertificate` answer the same "Could not read the
+  certificate at …", and a fresh deployment whose `certs/` was not filled
+  yet read like a permissions problem. A file that is not there now gets
+  "No certificate file at …", with the fix and what fails meanwhile.
+
 ### Changed
 
 - **The panel's published address and port come from `.env`.** The compose
