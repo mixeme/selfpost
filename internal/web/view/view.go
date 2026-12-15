@@ -72,11 +72,11 @@ var pageFiles = map[string][]string{
 // fragmentFiles maps a fragment name (also its {{define}} block name) to its
 // template file, for standalone rendering by the HTMX polling endpoints.
 var fragmentFiles = map[string]string{
-	"out_log_rows":    "templates/out_log_rows.html",
-	"queue_body":      "templates/queue_body.html",
-	"system_log_body": "templates/system_log_body.html",
-	"health_body":     "templates/health_body.html",
-	"overview_poll":   "templates/overview_cards.html",
+	"out_log_rows":     "templates/out_log_rows.html",
+	"queue_body":       "templates/queue_body.html",
+	"system_log_body":  "templates/system_log_body.html",
+	"health_body":      "templates/health_body.html",
+	"overview_poll":    "templates/overview_cards.html",
 	"out_message_poll": "templates/out_message.html",
 }
 
