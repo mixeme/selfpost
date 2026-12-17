@@ -549,6 +549,8 @@ operator can act on it.
   `encrypt`).
 - `TRUSTED_PROXY_CIDR` — only explicitly trusted proxies may supply
   `X-Forwarded-For` for login rate limiting; empty means XFF is ignored.
+  `TRUST_PROXY_GATEWAY=true` adds the container's IPv4 default gateway to
+  that list (opt-in; the address it trusts is logged at start).
 
 ### Backup and domain export
 

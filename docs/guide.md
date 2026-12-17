@@ -359,17 +359,23 @@ skip this if you ran one of those. With the spam filter, add
 proxy fragment (if any) you use.
 
 With Apache on the host, the panel sees every visitor at the Docker
-network's gateway. Tell it that address is your proxy, so that each visitor
-has a sign-in limit of their own, and recreate the container:
+network's gateway. The panel can trust that address itself — set in `.env`:
+
+```sh
+TRUST_PROXY_GATEWAY=true
+```
+
+It reads the gateway from `/proc/net/route` at start and logs the address it
+trusted. Any other proxy arrangement names the address instead, in
+`TRUSTED_PROXY_CIDR`; the gateway is the one this prints:
 
 ```sh
 docker network inspect "$(basename "$PWD")_default" -f '{{(index .IPAM.Config 0).Gateway}}'
 ```
 
-Put what it prints into `.env` as `TRUSTED_PROXY_CIDR=` and run `docker
-compose up -d` again. Until then the panel's log says, after the first
-requests, that every visitor shares one limit and what to set; Server ›
-Health shows the same under *Your address*.
+Then run `docker compose up -d` again. Until a proxy is trusted the panel's
+log says, after the first requests, that every visitor shares one sign-in
+limit and what to set; Server › Health shows the same under *Your address*.
 
 **Get the setup URL** — open it in a browser to create the admin account (see
 [Initial setup](#initial-setup)):
@@ -464,6 +470,7 @@ expected to set; defaults match the code exactly.
 | `SELFPOST_UPDATE_CHECK` | Whether the panel asks the image registry once a day for the newest published version, shown on **Server › Health** in the *Version* card. The check is two anonymous HTTPS requests to `ghcr.io` - a pull token for `mixeme/selfpost`, then its tag list - and sends nothing about the installation. `false` turns it off; nothing else is asked then. | `true` | `.env` |
 | `TZ` | Time zone of the container, an IANA name such as `Europe/Moscow`: every time the panel shows, every day it counts (today on Health, the days of the statistics, the days of the log filters) and the stamps Postfix writes in `mail.log`, so the two agree. Stored times stay UTC, so changing it is only a restart. *Server › Settings* shows the zone in use, and says so when the image does not know the name (the times are then UTC). | UTC | `.env` |
 | `TRUSTED_PROXY_CIDR` | Comma-separated CIDRs (bare IPs allowed) of reverse proxies allowed to supply `X-Forwarded-For` for sign-in and setup rate-limiting (account-change attempts are counted per user, whatever the address). **Leave unset unless you know the exact address of your reverse proxy.** A wrong value lets a client spoof its rate-limit key by sending a forged `X-Forwarded-For` header — the panel trusts the last hop only when the TCP peer matches one of these CIDRs. With Apache on the host (the default), the panel sees the proxy's connections come from the Docker network's gateway, e.g. `172.18.0.1` (`docker network inspect` shows it; measured 2026-10-15: the panel's `127.0.0.1:8080` is published through Docker's proxy, and a connection to such a port from the host arrives from the gateway). | *(empty — XFF ignored)* | `.env` |
+| `TRUST_PROXY_GATEWAY` | When `true`, the panel trusts the default gateway of its container's network as a reverse proxy: it reads the gateway from `/proc/net/route` at start, adds it to the trusted list beside `TRUSTED_PROXY_CIDR`, and logs the address it trusted. This is the shortcut for a proxy on the host with the default publish (the case `TRUSTED_PROXY_CIDR` describes above), so the gateway need not be written down. Opt-in rather than default because a default gateway is a heuristic: on other network plugins it is not the peer that reaches the container (docker-zulip, the Helm proxy-trust guide, dropped the same shortcut as a chart default for that reason). IPv4 only; it adds nothing when the network has no IPv4 default route. | `false` | `.env` |
 
 `PANEL_COOKIE_SECURE` is not in the table: the session cookie is `Secure`
 unless it is `false`, which only a trial over plain HTTP wants, and the

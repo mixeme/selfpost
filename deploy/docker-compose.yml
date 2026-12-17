@@ -77,8 +77,10 @@ services:
       TZ: "${TZ:-}"
       # Reverse-proxy CIDRs allowed to supply X-Forwarded-For for login/setup
       # rate-limiting. See docs/guide.md "Environment variables" — wrong value lets a
-      # client spoof its rate-limit key.
+      # client spoof its rate-limit key. TRUST_PROXY_GATEWAY=true trusts this
+      # container's default gateway instead of naming it (proxy on the host).
       TRUSTED_PROXY_CIDR: "${TRUSTED_PROXY_CIDR:-}"
+      TRUST_PROXY_GATEWAY: "${TRUST_PROXY_GATEWAY:-false}"
     volumes:
       # All persistent state lives under /data: SQLite DB, DKIM keys, sasldb2,
       # sender map, setup token. Back this up (panel button or the

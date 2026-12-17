@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+### Added
+
+- **`TRUST_PROXY_GATEWAY=true` trusts the container's default gateway as the
+  reverse proxy, without naming its address.** Behind a proxy on the host
+  with the default publish, the panel sees every visitor at the Docker
+  network's gateway and `TRUSTED_PROXY_CIDR` had to be set to that address
+  by hand (`docker network inspect`). The option reads the gateway from
+  `/proc/net/route` at start, adds it to the trusted list and logs what it
+  trusted. Opt-in, since a default gateway is a heuristic (docker-zulip
+  dropped the same shortcut as a default for that reason); IPv4 only.
+  Documented in guide.md § *Full deployment* and § *Environment variables*,
+  `.env.example` and `security.md`.
+
 ## [2.16.19] - 2026-12-15
 No migration; schema 14.
 

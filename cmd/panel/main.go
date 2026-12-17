@@ -168,8 +168,10 @@ func loadConfig() config {
 		// Reverse-proxy addresses allowed to supply X-Forwarded-For for
 		// rate-limiting. Empty by default: an untrusted peer's
 		// XFF header is trivially forgeable, so it's ignored unless the panel is
-		// told which proxy to trust.
-		trustedProxies: parseTrustedProxies(os.Getenv("TRUSTED_PROXY_CIDR")),
+		// told which proxy to trust. TRUST_PROXY_GATEWAY=true adds the default
+		// gateway of this container's network - the peer the panel sees when a
+		// proxy on the host reaches the published port through Docker's proxy.
+		trustedProxies: trustedProxiesFromEnv(os.Getenv("TRUSTED_PROXY_CIDR"), os.Getenv("TRUST_PROXY_GATEWAY"), "/proc/net/route"),
 		// Sliding session idle timeout (security.md, plan B.1). Non-positive/invalid
 		// falls back to the 7-day default inside internal/web.
 		sessionIdleDays: envInt("PANEL_SESSION_IDLE_DAYS", 7),
@@ -265,6 +267,55 @@ func envInt(key string, def int) int {
 		log.Printf("ignoring invalid %s=%q, using %d", key, v, def)
 	}
 	return def
+}
+
+// trustedProxiesFromEnv is the list the panel trusts to supply
+// X-Forwarded-For: TRUSTED_PROXY_CIDR as written, plus the default gateway of
+// the container's network when TRUST_PROXY_GATEWAY is exactly "true" — opt-in,
+// like docker-zulip's TRUST_GATEWAY_IP (docker-zulip, entrypoint.sh), because
+// the default gateway is a heuristic and on other network plugins it is not
+// the peer that reaches the container.
+func trustedProxiesFromEnv(cidrRaw, gatewayRaw, routePath string) []*net.IPNet {
+	nets := parseTrustedProxies(cidrRaw)
+	if gatewayRaw != "true" {
+		return nets
+	}
+	gw := defaultGatewayIPv4(routePath)
+	if gw == nil {
+		log.Printf("TRUST_PROXY_GATEWAY=true: no IPv4 default gateway in %s; nothing added to trusted proxies", routePath)
+		return nets
+	}
+	log.Printf("panel: TRUST_PROXY_GATEWAY=true: trusting default gateway %s as a reverse proxy", gw)
+	return append(nets, &net.IPNet{IP: gw, Mask: net.CIDRMask(32, 32)})
+}
+
+// defaultGatewayIPv4 reads the default route's gateway from a /proc/net/route
+// file. The format is the kernel's (Linux 6.12, net/ipv4/fib_trie.c,
+// fib_route_seq_show): tab-separated columns Iface, Destination, Gateway,
+// Flags, RefCnt, Use, Metric, Mask, MTU, Window, IRTT; the address columns
+// are printf("%08X") of __be32, so on the little-endian hosts the image runs
+// on their bytes come out reversed and are reversed back here. IPv4 only: the
+// compose networks are IPv4. No gateway is added on a network without an IPv4
+// default route.
+func defaultGatewayIPv4(path string) net.IP {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		f := strings.Fields(line)
+		// Destination and Mask both zero: the default route. A zero gateway
+		// is a link route, not a next hop.
+		if len(f) < 8 || f[1] != "00000000" || f[7] != "00000000" || f[2] == "00000000" {
+			continue
+		}
+		v, err := strconv.ParseUint(f[2], 16, 32)
+		if err != nil {
+			continue
+		}
+		return net.IPv4(byte(v), byte(v>>8), byte(v>>16), byte(v>>24))
+	}
+	return nil
 }
 
 // parseTrustedProxies parses a comma-separated list of CIDRs (bare IPs are
