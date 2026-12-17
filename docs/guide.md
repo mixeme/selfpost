@@ -320,6 +320,22 @@ Caddy's are `caddy/Caddyfile` and `caddy/docker-compose.caddy.yml`,
 Traefik's `traefik/docker-compose.traefik.yml` and `traefik/extract-cert.sh`
 (then `chmod +x traefik/extract-cert.sh`).
 
+With the spam filter, fetch its directory as well — the compose fragment and
+the three rspamd files it mounts, all of them required:
+
+```sh
+R=https://raw.githubusercontent.com/mixeme/selfpost/main/deploy
+mkdir -p antispam/rspamd && curl -o antispam/docker-compose.antispam.yml $R/antispam/docker-compose.antispam.yml \
+  -o antispam/rspamd/milter_headers.conf $R/antispam/rspamd/milter_headers.conf \
+  -o antispam/rspamd/multimap.conf $R/antispam/rspamd/multimap.conf \
+  -o antispam/rspamd/worker-proxy.inc $R/antispam/rspamd/worker-proxy.inc
+```
+
+Then in `.env` set `INBOUND_RELAY_ENABLE=true` and
+`INBOUND_ANTISPAM_MILTER=inet:antispam:11332` — the filter attaches only to
+the inbound relay listener ([Anti-spam](#inbound-relay)); without the relay
+the sidecar runs and nothing reads it.
+
 Edit `.env` — at minimum set `SELFPOST_HOSTNAME` to your mail hostname (bare
 FQDN, e.g. `mail.example.com`). It must match the PTR record you request from
 your provider and the certificate your proxy will obtain. See [Environment
@@ -338,7 +354,9 @@ docker compose up -d
 ```
 
 The nginx/Caddy/Traefik fragments already include `docker compose up -d` —
-skip this if you ran one of those.
+skip this if you ran one of those. With the spam filter, add
+`-f antispam/docker-compose.antispam.yml` to the compose command, whichever
+proxy fragment (if any) you use.
 
 With Apache on the host, the panel sees every visitor at the Docker
 network's gateway. Tell it that address is your proxy, so that each visitor
@@ -1567,13 +1585,23 @@ and never generate a bounce (backscatter).
 
 **Anti-spam.** SelfPost does not ship a filter. To attach one, set
 `INBOUND_ANTISPAM_MILTER` (requires inbound relay enabled; not on DMARC-only
-port 25) and merge
-[deploy/antispam/docker-compose.antispam.yml](../deploy/antispam/docker-compose.antispam.yml)
-the same way as the nginx/Caddy fragments:
+port 25), copy the whole `antispam/` directory from
+[deploy/antispam/](../deploy/antispam/) into the project beside the compose
+file — the fragment and `rspamd/` with its three files, as in [Full
+deployment](#full-deployment) — and merge the fragment the same way as the
+nginx/Caddy fragments:
 
 ```sh
 docker compose -f docker-compose.yml -f antispam/docker-compose.antispam.yml up -d
 ```
+
+All three files are required, each for a different reason:
+
+| File | Without it |
+|---|---|
+| [rspamd/worker-proxy.inc](../deploy/antispam/rspamd/worker-proxy.inc) | The milter port 11332 is closed: the fragment keeps every rspamd worker on the sidecar's loopback and this file alone puts the proxy worker on the compose network. Health shows *Spam filter* — `Connection to antispam:11332 refused`, and mail goes through unfiltered. |
+| [rspamd/milter_headers.conf](../deploy/antispam/rspamd/milter_headers.conf) | Mail is filtered and recorded, but with no verdict: no `X-Rspamd-Action` / `X-Spamd-Result` headers, and no signature. |
+| [rspamd/multimap.conf](../deploy/antispam/rspamd/multimap.conf) | The panel's allow and deny lists ([Inbound › Filter lists](#inbound-relay)) are written to `data/antispam/` but nothing reads them. |
 
 The milter sees the real client IP (over IPv4; see [Rate limiting — level
 1](#rate-limiting--level-1-ip-backstop) for IPv6), HELO and PTR — unlike the
@@ -1585,9 +1613,7 @@ The fragment mounts one file into the sidecar,
 [deploy/antispam/rspamd/milter_headers.conf](../deploy/antispam/rspamd/milter_headers.conf):
 it makes rspamd write its verdict - the action and the score with its symbols
 - into two headers of every message it lets through. SelfPost records them
-with the message, and the upstream receives them with the mail. Copy the
-`antispam/rspamd/` directory next to the fragment; without the file accepted
-mail is still recorded, with no verdict.
+with the message, and the upstream receives them with the mail.
 
 The same file makes rspamd **sign** each message, in a third header,
 `X-SelfPost-Filter`. The filter is attached so that mail still flows when it
