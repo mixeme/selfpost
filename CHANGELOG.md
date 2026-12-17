@@ -5,6 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+## [2.16.20] - 2026-12-17
+No migration; schema 14.
+
 ### Added
 
 - **`TRUST_PROXY_GATEWAY=true` trusts the container's default gateway as the
@@ -17,6 +20,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   dropped the same shortcut as a default for that reason); IPv4 only.
   Documented in guide.md § *Full deployment* and § *Environment variables*,
   `.env.example` and `security.md`.
+
+### Documentation
+
+- **The operator guide's Full deployment now fetches the spam filter's
+  files.** It showed only the proxy fragments and never said that the
+  anti-spam sidecar needs `antispam/docker-compose.antispam.yml` and the
+  three files under `antispam/rspamd/` beside it; a hand install that took
+  only the compose fragment got a sidecar whose milter port was closed
+  (Health: `Connection to antispam:11332 refused`). The Inbound relay
+  section now has a table of the three files and what fails without each.
 
 ## [2.16.19] - 2026-12-15
 No migration; schema 14.
