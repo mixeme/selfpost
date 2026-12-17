@@ -5,6 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+## [2.16.21] - 2026-12-17
+No migration; schema 14.
+
 ### Changed
 
 - **Compose builds the image from the repository at the pinned tag itself.**
