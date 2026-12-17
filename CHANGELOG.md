@@ -5,6 +5,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+### Changed
+
+- **Compose builds the image from the repository at the pinned tag itself.**
+  When the pinned image is neither on the host nor on ghcr.io, the build's
+  context is now `https://github.com/mixeme/selfpost.git#vX.Y.Z` (the tag
+  equals the image tag; BuildKit clones it) — no clone has to be put next to
+  the compose file, where the default `./source` used to fail naming a
+  missing directory. `SELFPOST_SOURCE` in `.env` still overrides the context
+  with a local clone, for a host without GitHub access. Measured on the
+  test stand: Docker 29.9.2, Compose v5.6.1, a build from the GitHub URL at
+  `v2.16.20` completed and stamped the version. `deploy/compose_test.go`
+  now holds the context's tag equal to the image tag; guide § *Fixed image
+  tag* and `.env.example` say so.
+
 ## [2.16.20] - 2026-12-17
 No migration; schema 14.
 

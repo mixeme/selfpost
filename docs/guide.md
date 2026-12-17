@@ -407,23 +407,24 @@ from its tag, as below.
 
 The compose file can also build it. When the pinned image is neither on the
 host nor on ghcr.io - or ghcr.io is out of reach - `docker compose up`
-builds it from a clone of the repository instead of failing (its `build:`
-section; Compose tries the pull first, and an image already on the host is
-used as it is, built or pulled). The clone is `SELFPOST_SOURCE` in `.env`.
-When the variable is not set the build's context defaults to `./source`
-beside the compose file: a directory that exists only if you put a clone
-there, so a build that cannot find it fails at once naming it - rather
-than sending the deployment directory's parent (in the layout step 1 of
-[Installation](#installation) creates, that parent is your home directory)
-to the Docker daemon as its context, and failing on a missing
-`build/Dockerfile` only after that. Using the compose file straight from a
-clone's `deploy/`? Set `SELFPOST_SOURCE=..` in `.env` there.
-Check the clone out at the pinned tag first - the build stamps the image
-with the version in the compose file, whatever code the clone holds:
+builds it from the repository instead of failing (its `build:` section;
+Compose tries the pull first, and an image already on the host is used as it
+is, built or pulled). The default build context is the GitHub repository at
+the pinned tag, `https://github.com/mixeme/selfpost.git#v2.16.20`: BuildKit
+clones it itself, nothing has to be put next to the compose file. The build
+stamps the image with the version in the compose file and the context's tag
+equals it, so the stamp and the code agree.
+
+`SELFPOST_SOURCE` in `.env` overrides that context with a local clone - for
+a host without GitHub access. Check the clone out at the pinned tag first:
+the stamp comes from the compose file, not from the clone's code.
 
 ```sh
 git -C /opt/selfpost fetch --tags && git -C /opt/selfpost checkout v2.16.20
 ```
+
+Using the compose file straight from a clone's `deploy/`? Set
+`SELFPOST_SOURCE=..` in `.env` there.
 
 To build by hand instead, under the pinned name:
 
