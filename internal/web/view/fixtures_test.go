@@ -148,6 +148,8 @@ func healthFixture(refresh bool) *Health {
 		NewMailRow("SPF", "mail.example.org", DNSCheck{Status: "error"}),
 		NewMailRow("DMARC", "_dmarc.mail.example.org", DNSCheck{Status: "warn"}),
 	}, "warn")
+	// The sender the mockup names: without it the card reads "From ,".
+	h.WithTestMessage("postmaster@mail.example.org", "", "")
 	h.WithVersion(Tag{Status: "warn", Label: "update"}, []Fact{
 		{Label: "Running", Value: Plain("2.16.11"), Mono: true},
 		{Label: "Published", Value: Plain("2.16.12"), Mono: true},
