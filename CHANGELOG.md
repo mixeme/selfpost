@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+### Fixed
+
+- **A joined field no longer draws its focus ring over the button beside it.**
+  Bulma draws the ring of a focused `.input` outward (`0 0 0 .1875em` at 25% of
+  the link colour) and `.field.has-addons` pulls the next control 1px under it,
+  so the ring of the Test message field ran across the Send button (owner,
+  2026-12-17). The ring is now drawn once, around the pair, with the children's
+  own rings off; the Copy fields and the Add domain form behave the same. Design
+  first in the mockup (`9bfe2ff`), accepted by the owner; frames in
+  `docs/assets/panel-redesign/reviews/focus-ring-2026-12-17/`.
+
 ## [2.16.21] - 2026-12-17
 No migration; schema 14.
 

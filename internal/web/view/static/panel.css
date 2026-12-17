@@ -323,6 +323,15 @@ details.sp-record[open] .sp-record-toggle span + span { display: inline; }
 .input[readonly] { height: 2.5rem; }
 .textarea[readonly] { min-height: 2.5rem; }
 .textarea[readonly] { resize: none; min-height: 0; }
+/* A joined pair (field.has-addons) is one control: Bulma draws the focus ring
+   on the input alone and pushes it outward (box-shadow 0 0 0 .1875em), and the
+   joined neighbour sits 1px under it - the ring was laid over the Send button
+   (owner, 2026-12-17: "кнопка Send лежит на рамке поля"). The ring is drawn
+   once, around the pair, and the children's own rings are off. */
+.field.has-addons { border-radius: var(--bulma-radius); }
+.field.has-addons:focus-within { box-shadow: 0 0 0 .1875em hsla(var(--bulma-focus-h), var(--bulma-focus-s), var(--bulma-focus-l), var(--bulma-focus-shadow-alpha)); }
+.field.has-addons .input:focus, .field.has-addons .textarea:focus,
+.field.has-addons .button:focus-visible { box-shadow: none; }
 .sp-record .field:not(:last-child) { margin-bottom: .6rem; }
 .sp-row { display: grid; grid-template-columns: 1fr 7rem; gap: .75rem; }
 .sp-pair { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
