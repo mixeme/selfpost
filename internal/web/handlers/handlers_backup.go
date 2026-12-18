@@ -92,7 +92,7 @@ func (h *Handlers) HandleBackup(w http.ResponseWriter, r *http.Request) {
 	// refusal after a long Check can still be written (review of stage 4).
 	// Two hours carry a gigabyte at a little over 1 Mbit/s, and still end a
 	// client that keeps the connection and stops reading, which TCP alone
-	// would not (net/http, Go 1.26: ResponseController.SetWriteDeadline).
+	// would not (net/http, Go 1.27: ResponseController.SetWriteDeadline).
 	if err := http.NewResponseController(w).SetWriteDeadline(time.Now().Add(2 * time.Hour)); err != nil {
 		logf("panel: full backup: lift the write deadline: %v", err)
 	}

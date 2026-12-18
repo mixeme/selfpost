@@ -469,7 +469,7 @@ func outLogStatus(v string) string {
 // to 1 for anything missing or malformed rather than rejecting the request.
 //
 // A number too large for an int is past every last page, and is taken as
-// that: strconv returns it as the largest int with ErrRange (Go 1.26,
+// that: strconv returns it as the largest int with ErrRange (Go 1.27,
 // strconv.ParseInt: "the maximum magnitude integer of the appropriate
 // bitSize and sign"), and the caller clamps it to the last page.
 func parsePage(v string) int {

@@ -17,7 +17,7 @@ import (
 // long to keep it — which is how a replaced favicon keeps showing the old mark
 // long after a deploy. Hashing the content gives every asset a validator that
 // changes exactly when the asset does. RFC 9111 § 4.2.2: without explicit
-// freshness a cache may assign a heuristic lifetime; Go 1.26, net/http fs.go
+// freshness a cache may assign a heuristic lifetime; Go 1.27, net/http fs.go
 // ServeContent(): no Last-Modified for a zero modtime, and an ETag the caller
 // set answers If-None-Match.
 var staticETags = buildStaticETags()

@@ -28,7 +28,7 @@ import (
 // (§ 6.4.2) are not in any list, so each is set here.
 //
 // This is a second line of defence: XSS is already prevented by
-// html/template's contextual auto-escaping (security.md). Go 1.26,
+// html/template's contextual auto-escaping (security.md). Go 1.27,
 // html/template doc.go "Security Model": template authors are trusted, the
 // data is not. An attribute it does not know (hx-get, hx-swap, popovertarget)
 // is escaped as plain text (attr.go attrType()), so the hx-get paths are built

@@ -337,7 +337,7 @@ func parseTrustedProxies(raw string) []*net.IPNet {
 			// IPv4-mapped address written as IPv6 (::ffff:10.0.0.1) is a
 			// 128-bit address, and "/32" on it is ::/32 - every address
 			// whose first 32 bits are zero (::1 among them) trusted, and the
-			// host meant not at all (audit 2026-10-12, L4). Go 1.26
+			// host meant not at all (audit 2026-10-12, L4). Go 1.27
 			// net.IPNet.Contains compares an IPv4 client with the mapped
 			// /128 as with 10.0.0.1/32 (net/ip.go, networkNumberAndMask).
 			if strings.Contains(cidr, ":") {

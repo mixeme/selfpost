@@ -141,7 +141,7 @@ func newPanel(cfg config, st *store.Store) (*web.Server, error) {
 // of 1 MiB at most - in 30 s; the answer in 60 s, the slowest page being one
 // that asks DNS; an idle kept-alive connection 2 min. The full backup moves
 // its own write deadline to two hours: it streams for as long as the archive
-// takes (handlers.HandleBackup). net/http, Go 1.26: ReadTimeout covers the
+// takes (handlers.HandleBackup). net/http, Go 1.27: ReadTimeout covers the
 // header and the body, WriteTimeout runs from the end of the header's read
 // to the end of the response's write, IdleTimeout is the wait for the next
 // request on a kept-alive connection.

@@ -121,7 +121,7 @@ jobs:
           done
 
       # The binaries about to be pushed, as built in the image - with the Go
-      # of golang:1.26-trixie, which may lag the runner's: a standard-library
+      # of golang:1.27-trixie, which may lag the runner's: a standard-library
       # advisory fixed in a later patch fails the release until the base tag
       # moves, which is the point (security audit 2026-10-17, I4).
       - name: Vulnerabilities in the image's binaries
