@@ -5,6 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+## [2.16.22] - 2026-12-18
+No migration; schema 14.
+
 ### Changed
 
 - **Go 1.27: the module, the e2e module, the build image and both
