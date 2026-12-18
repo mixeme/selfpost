@@ -28,8 +28,8 @@ directory).
 
 | ID | Topic | Status | Progress | Plan |
 |---|---|---|---|---|
-| security-audit-2026-10-17 | Stage H of the 2026-10-17 security audit: the test server's host (S1, S2, S5) and its DNS (S3) | stages 0-6 shipped `2.14.4`, the product side of S3 `2.15.0`; stage H the owner's | 27/29 | [security-audit-2026-10-17.md](security-audit-2026-10-17.md) § Stage H |
-| go-milter-upstream | An issue and a PR for go-milter: its header map outlives a message and is unbounded | merged 2026-11-24; the switch on upstream's next release, then the `NoHeaderMap` follow-up | — | [third_party/go-milter/PATCHES.md](../third_party/go-milter/PATCHES.md) |
+| security-audit-2026-10-17 | Stage H of the 2026-10-17 security audit: the host's S1, S2, S5 and the DNS of S3 | S3's DMARC record is published; CAA is not, and `mixfed.ru` is not the project's zone any more; S1/S2/S5 were the old test host, decommissioned 2026-12-20 | S3: DMARC done, CAA open; S1/S2/S5 moot | [security-audit-2026-10-17.md](security-audit-2026-10-17.md) § Stage H |
+| go-milter-upstream | An issue and a PR for go-milter: its header map outlives a message and is unbounded | merged 2026-11-24 (`ecca1f2`), **no release carries it**: `v0.5.0` predates the merge (checked 2026-12-18). The vendored copy lacks v0.5.0's packet-parsing and panic fixes (`5cf363a`, `62dee94`); the switch waits for upstream's tag, the `NoHeaderMap` follow-up after it | — | [third_party/go-milter/PATCHES.md](../third_party/go-milter/PATCHES.md) |
 
 After a context reset, pick an item marked `agreed` or `in progress`, then work
 the **Implementation checklist** in its linked plan. The `Progress` column above
@@ -42,12 +42,20 @@ is `done/total` checklist steps in that plan ([development.md](development.md)
 
 The audit's stages 0-6 shipped together as `2.14.4`, the server's DMARC hint
 (the product side of S3) and Verified TLS to the upstream (M7) as `2.15.0`.
-What is left is stage H, the owner's host and DNS, about an hour of his time
-and no product code: S1, S2 and S5, whose commands are in
-`dev/security-audit-2026-10-17-host.md` (not published), and S3's records -
-`_dmarc.selfpost.mixfed.ru TXT "v=DMARC1; p=reject; rua=mailto:<an address
-you read>"` and `mixfed.ru CAA 0 issue "letsencrypt.org"`. The report's
-§ Stage H has the "done when" of each.
+Stage H is what is left, and two of its three parts no longer apply:
+
+- **S3, DMARC — done.** `_dmarc.selfpost.mixfed.ru` answers
+  `v=DMARC1; p=reject` (checked 2026-12-18). It carries no `rua=`, which the
+  finding asked for; the record rejects without reporting, and that is the
+  state the owner left it in.
+- **S3, CAA — not done, and not doable here.** `mixfed.ru` answers no CAA
+  record (checked 2026-12-18). The zone is the owner's, managed at SmartApe;
+  the old server asked for `mixfed.ru CAA 0 issue "letsencrypt.org"`.
+- **S1, S2, S5 — the old test host, moot.** These were findings about
+  `81.30.105.2`, which the owner decommissions on 2026-12-20 with no backup
+  (his decision, `dev/handoff.md`). The installation that continues,
+  `188.242.100.210`, is his own machine, set up and run by him; hardening it
+  is his call and is not tracked here.
 
 ---
 
@@ -85,9 +93,25 @@ GitHub account (nothing is sent from this side):
 closing the issue, with no comments or requests. What is left, with the
 topic resting by the owner's decision of the same day: when upstream tags a
 release with the fix, `third_party/go-milter` and the `replace` in `go.mod`
-go (that release also carries v0.5.0's unrelated packet-parsing and panic
-fixes); after SelfPost is on upstream, the issue's offer of a `NoHeaderMap`
+go; after SelfPost is on upstream, the issue's offer of a `NoHeaderMap`
 option may be followed up as a second PR - until then it is not raised.
+
+*Checked 2026-12-18:* `master` is still `ecca1f2` and the newest tag is
+`v0.5.0` = `d297a4b` (2026-11-04), **before** the merge - no release carries
+the fix yet. The copy SelfPost builds is `v0.4.1` (2024-05-12), which has
+neither this fix nor v0.5.0's two unrelated ones (`5cf363a`: `readPacket`
+indexes `data[0]` on a zero-length packet and allocates by the declared
+length unchecked; `62dee94`: no `recover` in the session loop, so a panic
+takes the whole process down). Both would matter here - `panel` runs the
+panel, the milters and the log tailer in one process - and both are reachable
+only by a writer on the milter's unix socket, which is the `selfpost`
+group. Moving the vendored copy to v0.5.0 now would mean carrying the patch
+into a bigger diff and a library test that is red by design
+(`TestMilterClient_UsualFlow` expects the header map); it was not done, and
+the v0.5.0 tree with the patch applied is a later step if upstream still
+does not tag. Note also that the vendored module's own tests are not run by
+`go test ./...` (it is a separate module), so that red test is invisible to
+CI.
 
 *Prepared (2026-10-16):* in `dev/upstream-pr` (not in git): `ISSUE.md`,
 `PR.md`, a README with the steps, and a clone of go-milter on branch

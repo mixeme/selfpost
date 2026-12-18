@@ -2,7 +2,8 @@
 
 **Status:** the design contract of the panel; built and shipped in `2.0.0`
 (2026-10-11), a breaking release by the owner's decision (§ No compatibility).
-Its implementation checklist (27/27) is in the git history.  
+Its implementation checklist (27/27) is in the git history; the ratchet of
+§ Against resurrected pages is empty, and the guards hold every page.  
 **Date:** 2026-09-21 (replaces the 2026-09-08 givens)
 
 ---
@@ -14,7 +15,7 @@ accepted:
 
 | Artefact | Role |
 |---|---|
-| [docs/assets/panel-redesign/panel/](../assets/panel-redesign/index.html) | 38 screens — **the** reference for what each page looks like |
+| [docs/assets/panel-redesign/panel/](../assets/panel-redesign/index.html) | 39 screens — **the** reference for what each page looks like |
 | [panel/components.html](../assets/panel-redesign/panel/components.html) | every component in every state — the only parts a page may be built from |
 | [panel/outlines.json](../assets/panel-redesign/panel/outlines.json) | the component skeleton of each screen, generated from the mockups |
 | [panel/check.py](../assets/panel-redesign/panel/check.py) | the contract as a program; its rules are ported to Go tests below |
@@ -211,19 +212,21 @@ Rules that come with the rename:
   the listed methods, every menu entry points at a registered path, every old
   path answers 404, and no template contains an old path.
 
-**Needs its own roadmap decision before it is built** (the mockups show the
-target; none of this is smuggled in with the restyle):
+**All four items of this list were agreed and built** — the list is kept as
+the record of what the restyle deliberately left out, not as open work:
 
-- Queue as a table — parse `postqueue -j` instead of printing `postqueue -p`
-  (built in `2.16.0`).
-- Inbound queue — the same queue filtered by recipient domain (built in
-  `2.16.0`).
-- Inbound log — rides on `inbound-antispam-panel` (`2.1.0`).
-- Server › Health — a route for the tables removed from Overview, and the
-  home of *Reload configuration* (today a card on `/status`).
+- Queue as a table — `postqueue -j` instead of `postqueue -p` (`2.16.0`;
+  `internal/web/handlers/handlers_monitor.go`, `readQueueJSON`).
+- Inbound queue — the same queue filtered by recipient domain (`2.16.0`).
+- Inbound log — rode on `inbound-antispam-panel` (`2.1.0`); `GET /inbound/log`
+  is registered in `internal/web/web.go`.
+- Server › Health — the tables that left Overview, and the home of *Reload
+  configuration*: `GET /server/health`, `POST /server/health/reload`
+  (`internal/web/web.go`).
 
-Until a row above is agreed, its page ships in the old content inside the new
-shell, and its menu entry is hidden if the page does not exist.
+The ratchet (§ Against resurrected pages) tracked the restyle page by page
+(`internal/web/view/legacy_pages.txt`); it is empty now, so every page is
+held by the guards from here on.
 
 ## Room for roadmap items
 

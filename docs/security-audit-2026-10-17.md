@@ -1,8 +1,11 @@
 # Security audit — 2026-10-17
 
 > **Stages 0-6 shipped in `2.14.4` (2026-10-17)**, the product side of S3
-> and the fix of M7 in `2.15.0` (2026-10-18). Stage H, the owner's host and
-> DNS, is open and tracked in [roadmap.md](roadmap.md#security-audit-2026-10-17).
+> and the fix of M7 in `2.15.0` (2026-10-18). Of Stage H, the owner's host
+> and DNS: S3's DMARC record is published, the CAA one is not, and S1/S2/S5
+> were findings about the test host `81.30.105.2`, which is decommissioned
+> on 2026-12-20 — § Stage H carries the state. What is left is tracked in
+> [roadmap.md](roadmap.md#security-audit-2026-10-17).
 > The file stays because the code cites its finding ids (`A2`, `M7`...); its
 > `file:line` references are of the tree at `44bf09d`.
 
@@ -681,13 +684,20 @@ the argument.
 
 ### Stage H — the host (owner, ~1 h, no product code)
 
-- [ ] **S1, S2, S5** — the commands, the package list and the "done when"
-  of each are in `dev/security-audit-2026-10-17-host.md` (not published);
-  delete that file once this stage is done.
-- [ ] **S3.** DNS: `_dmarc.selfpost.mixfed.ru TXT "v=DMARC1; p=reject;
-  rua=mailto:<an address you read>"`; `mixfed.ru CAA 0 issue
-  "letsencrypt.org"`. Done when `dig +short TXT _dmarc.selfpost.mixfed.ru`
-  answers.
+Status, 2026-12-18: two of the three parts no longer apply, one is half done.
+
+- [x] **S3, DMARC — done.** `_dmarc.selfpost.mixfed.ru` answers
+  `v=DMARC1; p=reject` (checked 2026-12-18). It carries no `rua=`, so there
+  are no reports; the record rejects.
+- [ ] **S3, CAA — open, and outside this repository.** `mixfed.ru` answers no
+  CAA record (checked 2026-12-18); the zone is the owner's at SmartApe. The
+  finding asked for `mixfed.ru CAA 0 issue "letsencrypt.org"`.
+- [~] **S1, S2, S5 — moot.** These findings are about the test host
+  `81.30.105.2`, which the owner decommissions on 2026-12-20 with no backup
+  (his decision). The installation that continues, `188.242.100.210`, is his
+  own machine, run by him. The commands stay in
+  `dev/security-audit-2026-10-17-host.md` (not published) as the record of
+  what was found; there is nothing left to do there.
 
 ### Stage 0 — the high and the cheap guards (~5 h) → patch release (shipped `2.14.4`, 2026-10-17)
 
