@@ -6,7 +6,7 @@
 #     docker build -f build/Dockerfile -t selfpost:dev --build-arg VERSION=dev .
 
 # ---- build stage -------------------------------------------------------------
-FROM golang:1.26-trixie AS build
+FROM golang:1.27-trixie AS build
 
 WORKDIR /src
 

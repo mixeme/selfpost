@@ -31,7 +31,7 @@ jobs:
       # on a cached 1.26.9 the day it came out).
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
-          go-version: "1.26"
+          go-version: "1.27"
           check-latest: true
           cache: true
           cache-dependency-path: |
@@ -52,11 +52,12 @@ jobs:
 
       # Unused code, dead branches and the usual slips go vet does not look
       # for. The version is pinned: a new release adds checks, and a check
-      # that appears under a push is a red build nobody asked for. 2026.1 is
-      # the release for Go 1.26. test/e2e is a module of its own, so ./...
-      # skips it; it is checked in its own step below.
+      # that appears under a push is a red build nobody asked for. 2026.2.2 is
+      # the release for Go 1.27 (its notes: "supports the updated export data
+      # format used by Go 1.27.2"; 2026.1 does not). test/e2e is a module of
+      # its own, so ./... skips it; it is checked in its own step below.
       - name: Staticcheck
-        run: go run honnef.co/go/tools/cmd/staticcheck@2026.1 ./...
+        run: go run honnef.co/go/tools/cmd/staticcheck@2026.2.2 ./...
 
       - name: Test
         run: go test ./...
@@ -77,4 +78,4 @@ jobs:
         run: |
           go vet ./...
           go test -c -o /dev/null .
-          go run honnef.co/go/tools/cmd/staticcheck@2026.1 ./...
+          go run honnef.co/go/tools/cmd/staticcheck@2026.2.2 ./...

@@ -5,6 +5,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+### Changed
+
+- **Go 1.27: the module, the e2e module, the build image and both
+  workflows.** `go.mod` and `test/e2e/go.mod` read 1.27, the build stage is
+  `golang:1.27-trixie` (floats to the newest 1.27 patch, as before), and CI's
+  `setup-go` asks for `1.27` with `check-latest`. Staticcheck moves with it,
+  `2026.1` → `2026.2.2`: its notes name the Go 1.27.2 export-data format as
+  supported, and the older release is the one for Go 1.26. Measured on
+  `go1.27.5` (the toolchain the image will use): `go build ./...`,
+  `go vet ./...`, `go test ./...` (28 packages) green, `staticcheck 2026.2.2`
+  clean, and the e2e module vets and compiles. The dependencies went first
+  (`360e803`): go-msgauth 0.7.1, x/crypto 0.62.0, sqlite 1.64.0, x/sys
+  0.51.0, go-message 0.18.2, go-humanize 1.1.0, go-strftime 1.2.1.
+
 ### Fixed
 
 - **A joined field no longer draws its focus ring over the button beside it.**
