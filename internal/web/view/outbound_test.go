@@ -132,9 +132,9 @@ func TestOutDomainRecordsSayWhatDNSHolds(t *testing.T) {
 func TestOutDomainApplicationsTable(t *testing.T) {
 	out := renderSignedIn(t, "out-domain", outDomainFixture())
 	pageHas(t, "Domain", out,
-		`<th>Login</th><th>May send as</th><th>30 days</th><th>Limits</th>`,
+		`<th>Login</th><th>May send as</th><th>Last send</th><th>Limits</th>`,
 		`<td class="sp-mono sp-nowrap"><strong>prod-server</strong></td>`, `*@<wbr>example.org`,
-		`alerts@<wbr>example.org, noc@<wbr>example.org`, "1 102 msg · peak 96/h",
+		`alerts@<wbr>example.org, noc@<wbr>example.org`, `<td class="sp-muted sp-nowrap">2 h ago</td>`, `<td class="sp-muted sp-nowrap">2026-11-02</td>`,
 		`<span class="tag is-success is-light">200 / h</span>`, `<span class="tag is-light">domain</span> <span class="tag is-success is-light">2 IPs</span>`,
 		`<a href="/outbound/domains/1/applications/2">Edit</a>`,
 	)
@@ -310,7 +310,7 @@ func TestOutAppFormIsOneForm(t *testing.T) {
 	out := renderSignedIn(t, "out-app", outAppFixture())
 	pageHas(t, "Application", out,
 		`<h1 class="title is-3 sp-mono">prod-server</h1>`, `<p class="sp-kicker"><a href="/outbound/domains">Outbound domains</a> / <a href="/outbound/domains/1">example.org</a> / Applications /</p>`,
-		"1 102 messages in 30 days · peak 96 msg/h · average 1.5 msg/h",
+		`<dt>30 days of mail</dt>`, `<dt>Average</dt><dd>1.5 msg/h</dd>`, // the window's mail: in the Rate limit box's foot, not under the title
 		// the head's two buttons: both are POSTs, and each asks first
 		`action="/outbound/domains/1/applications/1/password" data-confirm="Generate a new password for prod-server?`,
 		`action="/outbound/domains/1/applications/1/delete" data-confirm="Delete application prod-server?`,
@@ -465,6 +465,22 @@ func TestFormatAge(t *testing.T) {
 	}
 	if FormatAge(time.Time{}, now) != "" {
 		t.Error("an unknown time is reported")
+	}
+}
+
+// The Last send column: an age when the log still has a send, and the honest
+// reason when it does not - the rows are deleted after the retention, so an
+// old send and no send read the same, and the column says which.
+func TestFormatLastSend(t *testing.T) {
+	now := time.Date(2026, 10, 10, 12, 0, 0, 0, time.UTC)
+	if got := FormatLastSend(now.Add(-2*time.Hour), now, 90); got != "2 h ago" {
+		t.Errorf("a recent send = %q", got)
+	}
+	if got := FormatLastSend(time.Time{}, now, 90); got != "no send in 90 days" {
+		t.Errorf("no send = %q", got)
+	}
+	if got := FormatLastSend(time.Time{}, now, 7); got != "no send in 7 days" {
+		t.Errorf("no send, short retention = %q", got)
 	}
 }
 

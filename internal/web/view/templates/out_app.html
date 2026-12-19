@@ -58,6 +58,7 @@
       </div>
       <p class="help">{{template "inline" .LimitHelp}}</p>
 {{template "body_close"}}
+{{if .Stats}}{{template "box_foot" .Stats}}{{end}}
 {{template "box_close"}}
     </div>
   </div>

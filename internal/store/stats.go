@@ -1,6 +1,7 @@
 package store
 
 import (
+	"database/sql"
 	"fmt"
 	"math"
 	"time"
@@ -17,6 +18,9 @@ type SendStats struct {
 	AvgPerHour  float64
 	WindowDays  int     // actual days queried (min(30, retention))
 	WindowHours float64 // hours used for the average-rate denominator
+	// LastSend is the newest accepted send, over all retained rows, not just
+	// the window: zero when nothing is left in the log.
+	LastSend time.Time
 }
 
 // StatsWindow computes the since timestamp and hours denominator for send
@@ -133,5 +137,33 @@ func (s *Store) sendStats(match, ref string, since time.Time, hours float64) (Se
 	}
 
 	avg := float64(total) / hours
-	return SendStats{Total: total, PeakPerHour: peak, AvgPerHour: avg}, nil
+	last, err := s.lastSend(match, ref)
+	if err != nil {
+		return SendStats{}, err
+	}
+	return SendStats{Total: total, PeakPerHour: peak, AvgPerHour: avg, LastSend: last}, nil
+}
+
+// lastSend is the newest accepted send of the rows match selects, over every
+// retained row: the "Last send" column answers when the login last sent, not
+// whether it did in the window (a quiet application may be older than 30
+// days). MAX over the same match reads the same index as the window queries
+// (idx_send_log_app_login_created_at, idx_send_log_domain_id_created_at) and
+// takes its last entry, one seek. A rejected row is not a send; a stamp that
+// does not parse is a corrupt row and an error, not a silent zero.
+func (s *Store) lastSend(match, ref string) (time.Time, error) {
+	var raw sql.NullString
+	err := s.db.QueryRow(`SELECT MAX(created_at) FROM send_log WHERE `+match+` AND status != ?`,
+		ref, StatusRejected).Scan(&raw)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("last send %q: %w", ref, err)
+	}
+	if !raw.Valid || raw.String == "" {
+		return time.Time{}, nil
+	}
+	t, err := time.Parse(time.RFC3339, raw.String)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("last send %q: created_at %q: %w", ref, raw.String, err)
+	}
+	return t.UTC(), nil
 }

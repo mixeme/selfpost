@@ -49,6 +49,16 @@ func FormatActivity(total, peak int64) string {
 	return FormatMessages(total) + " · peak " + FormatCount(peak) + "/h"
 }
 
+// FormatLastSend is the Applications table's column: when the login last sent
+// (FormatAge), or, when nothing is left in the log, the honest reason - the
+// rows are deleted after the retention, so an old send reads as none.
+func FormatLastSend(t, now time.Time, retentionDays int) string {
+	if t.IsZero() {
+		return "no send in " + plural(int64(retentionDays), "day", "days")
+	}
+	return FormatAge(t, now)
+}
+
 // FormatAge says how long ago something was, as a box's end slot puts it:
 // "just now", "3 min ago", "2 h ago", then the date. A zero time is "".
 func FormatAge(t, now time.Time) string {
@@ -395,14 +405,15 @@ type OutDomain struct {
 }
 
 // OutAppRow is one line of the Applications table. Senders are the addresses
-// the login may send as (*@example.org for the whole domain); Limits are tags,
-// the application's own rate limit or "domain" and its client IP allow-list.
-// Edit leads to the application's page; New password and Delete are POSTs in
-// the row itself (RowAction), each asking before it is sent.
+// the login may send as (*@example.org for the whole domain); LastSend is when
+// it last sent (FormatLastSend); Limits are tags, the application's own rate
+// limit or "domain" and its client IP allow-list. Edit leads to the
+// application's page; New password and Delete are POSTs in the row itself
+// (RowAction), each asking before it is sent.
 type OutAppRow struct {
 	Login    string
 	Senders  []string
-	Activity string
+	LastSend string
 	Limits   []Tag
 	Edit     string
 	Actions  []RowAction

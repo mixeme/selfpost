@@ -80,3 +80,50 @@ func TestStatsWindowShortRetention(t *testing.T) {
 		t.Fatalf("window days = %d, want 7", stats.WindowDays)
 	}
 }
+
+// LastSend is the newest accepted send over all retained rows, not the window:
+// a send older than 30 days still counts, a rejected row does not, and an empty
+// log is the zero time (the column then says why).
+func TestSendStatsLastSend(t *testing.T) {
+	st := openTestStore(t)
+	d, err := st.AddDomain("example.com", "selfpost")
+	if err != nil {
+		t.Fatalf("AddDomain: %v", err)
+	}
+	a, err := st.AddApplication(d.ID, "app1", AddressModeWildcard, nil)
+	if err != nil {
+		t.Fatalf("AddApplication: %v", err)
+	}
+	created := time.Now().UTC().AddDate(-1, 0, 0) // a year: older than the window
+	d.CreatedAt, a.CreatedAt = created, created
+
+	stats, err := st.AppSendStats("app1", 90, a.CreatedAt)
+	if err != nil {
+		t.Fatalf("AppSendStats (empty): %v", err)
+	}
+	if !stats.LastSend.IsZero() {
+		t.Fatalf("last send of an empty log = %v, want zero", stats.LastSend)
+	}
+
+	old := time.Now().UTC().AddDate(0, 0, -45).Truncate(time.Second)
+	if err := st.InsertQueued(SendLogEntry{QueueID: "Q1", Domain: "example.com", AppLogin: "app1", To: "a@x.net"}); err != nil {
+		t.Fatalf("InsertQueued: %v", err)
+	}
+	if _, err := st.db.Exec(`UPDATE send_log SET created_at = ? WHERE queue_id = 'Q1'`, old.Format(time.RFC3339)); err != nil {
+		t.Fatalf("backdate Q1: %v", err)
+	}
+	if err := st.InsertRejected(SendLogEntry{Domain: "example.com", AppLogin: "app1"}); err != nil {
+		t.Fatalf("InsertRejected: %v", err)
+	}
+
+	stats, err = st.AppSendStats("app1", 90, a.CreatedAt)
+	if err != nil {
+		t.Fatalf("AppSendStats: %v", err)
+	}
+	if stats.Total != 0 {
+		t.Errorf("window total = %d, want 0: the send is older than 30 days", stats.Total)
+	}
+	if !stats.LastSend.Equal(old) {
+		t.Errorf("last send = %v, want %v (outside the window, still a send)", stats.LastSend, old)
+	}
+}

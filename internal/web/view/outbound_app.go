@@ -63,6 +63,10 @@ type OutApp struct {
 	Window      string
 	Multiplier  string
 	Rate        AppRateLimit
+	// Stats is the mail of the statistics window, in the foot of the Rate
+	// limit box (the mockup out-app.html): the numbers the limit is set from
+	// sit beside it. Zero for the form that adds an application.
+	Stats Foot
 
 	recalc string
 }
@@ -175,13 +179,18 @@ func AppRowActions(domainID, id int64, login string) []RowAction {
 	}
 }
 
-// WithApplication points an edit form at its application: the POST address, the
-// head's buttons (a new password and delete, each asking first) and the mail of
-// the statistics window under the title.
+// WithApplication points an edit form at its application: the POST address and
+// the head's buttons (a new password and delete, each asking first). The mail
+// of the statistics window goes in the foot of the Rate limit box, with the
+// numbers the limit is set from (owner, 2026-12-19: the domain page's column
+// is the last send, so the window's mail moved here).
 func (p *OutApp) WithApplication(domainID, id int64, total, peak int64, avg string, days int) *OutApp {
 	own := DomainHref(domainID) + "/applications/" + strconv.FormatInt(id, 10)
 	p.Action = own
-	p.Head.Lead = StatsLead(total, peak, avg, days)
+	p.Stats = Foot{Facts: []Fact{
+		{Label: plural(int64(days), "day", "days") + " of mail", Value: Plain(FormatMessages(total) + " · peak " + FormatCount(peak) + "/h")},
+		{Label: "Average", Value: Plain(avg + " msg/h")},
+	}}
 	p.Head.Actions = []Action{
 		{Label: "New password", Icon: "ti-key", Post: own + "/password", Confirm: newPasswordQuestion(p.Head.Title)},
 		{Label: "Delete", Icon: "ti-trash", Post: own + "/delete", Danger: true, Confirm: deleteAppQuestion(p.Head.Title)},

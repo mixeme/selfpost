@@ -147,7 +147,7 @@ func (h *Handlers) outAppRow(d store.Domain, a store.Application, retention int)
 		limits = append(limits, view.Tag{Status: "ok", Label: label})
 	}
 	return view.OutAppRow{
-		Login: a.Login, Senders: senders, Activity: view.FormatActivity(stats.Total, stats.PeakPerHour), Limits: limits,
+		Login: a.Login, Senders: senders, LastSend: view.FormatLastSend(stats.LastSend, time.Now(), retention), Limits: limits,
 		Edit:    fmt.Sprintf("%s/applications/%d", view.DomainHref(d.ID), a.ID),
 		Actions: view.AppRowActions(d.ID, a.ID, a.Login),
 	}, nil

@@ -52,5 +52,18 @@ Earlier wording study (superseded by the decision above, kept for the record):
 
 ## Status
 
-Mockup agreed pending the owner's ok on the frames; implementation follows
-it.
+Accepted by the owner (2026-12-19: «Принимаем.») and implemented. The
+implementation's evidence frames, rendered from the real templates and
+fixtures (headless Edge, 2×, one window per width), are in
+`docs/assets/panel-redesign/evidence/`:
+
+| File | SHA-256 |
+|---|---|
+| `out-domain-last-send-1400.png` | `1195f9c16ad87d5df8a854534842dcfb284be91c64d5080a7a2302cd68d3d699` |
+| `out-domain-last-send-1280.png` | `2330bd94093ac1819b649285039fa46bccf03a6eb184902af94d0059eadac187` |
+| `out-app-stats-under-limits-1400.png` | `22915e8440a2e0748eb38ee007646c1a2b849486db62a6c1ad368b64947fe05d` |
+| `out-app-stats-under-limits-1280.png` | `ed7b0d7104f77ee01b8f6636be6391b57cea4f37b7715ac94e41db8c3576b2df` |
+
+These are local renders of the templates, not container shots (no Docker on
+the maintainer's machine); `go test ./...`, `go build ./...` and `go vet
+./...` are green on the final version.

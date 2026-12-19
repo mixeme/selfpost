@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+### Changed
+
+- **A domain's application table shows each login's last send, not its
+  30-day mail, and the window's statistics moved to the application's page.**
+  The column was labelled «30 days» while a date in it could be older than
+  that window, so one cell mixed two windows (owner, 2026-12-19). «Last send»
+  is the newest accepted send over all retained rows (`send_log`, 90 days by
+  default), the same age wording the panel uses elsewhere, and «no send in N
+  days» with the actual retention when nothing is left. The window's
+  messages, peak and average now sit in the foot of the Rate limit box of the
+  application page, beside the limit they are set from. Mockup `84b09ea`.
+
 ## [2.16.22] - 2026-12-18
 No migration; schema 14.
 

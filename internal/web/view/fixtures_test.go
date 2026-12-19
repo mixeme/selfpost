@@ -225,10 +225,10 @@ func outDomainFixture() *OutDomain {
 			ReportsHref: "/outbound/dmarc/domains/1"}),
 	}, "3 min ago")
 	p.WithApplications([]OutAppRow{
-		{Login: "prod-server", Senders: []string{"*@example.org"}, Activity: FormatActivity(1102, 96),
+		{Login: "prod-server", Senders: []string{"*@example.org"}, LastSend: "2 h ago",
 			Limits: []Tag{{Status: "ok", Label: "200 / h"}}, Edit: "/outbound/domains/1/applications/1",
 			Actions: AppRowActions(1, 1, "prod-server")},
-		{Login: "alerts", Senders: []string{"alerts@example.org", "noc@example.org"}, Activity: FormatActivity(182, 14),
+		{Login: "alerts", Senders: []string{"alerts@example.org", "noc@example.org"}, LastSend: "2026-11-02",
 			Limits: []Tag{{Label: "domain"}, {Status: "ok", Label: "2 IPs"}}, Edit: "/outbound/domains/1/applications/2",
 			Actions: AppRowActions(1, 2, "alerts")},
 	})

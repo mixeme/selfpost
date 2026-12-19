@@ -383,8 +383,12 @@ type Foot struct {
 	Link   *Anchor
 	End    Text
 	Button *Action
-	ID     string
-	OOB    bool
+	// Facts, when set, is the foot's content instead of Text: a list of name
+	// and value (the facts partial), as the application page puts the mail of
+	// the statistics window under its Rate limit box.
+	Facts []Fact
+	ID    string
+	OOB   bool
 }
 
 // Anchor is a plain link: where it goes and what it says.
