@@ -1,40 +1,56 @@
-# Last-send date in the domain's application list — wording choice
+# Last-send date in the domain's application list
 
-Date: 2026-12-19. Task: show the date of the last send (or last SASL login,
-per the owner's follow-up «Хотя дата последней отправки нас тоже устроит») in
-the Applications table of an outgoing domain.
+Date: 2026-12-19. Task: show when an application last sent mail in the
+Applications table of an outgoing domain. The owner's earlier follow-up:
+«Хотя дата последней отправки нас тоже устроит» (no SASL login date needed).
+
+## Final decision (owner, 2026-12-19)
+
+«Лучше будет столбец отдать под последнюю отправку, а статистику перенести в
+карточку приложения поближе к настройке лимитов.»
+
+So: the table's third column becomes **Last send**; the 30-day window stats
+leave the table and the application page's head, and appear on the
+application page under the Rate limit box. Mockup commit `84b09ea` (`design:`).
 
 ## Basis
 
 - Mockup under test: `docs/assets/panel-redesign/panel/out-domain.html`
-  (Applications box, table columns: Login / May send as / 30 days / Limits).
+  (Applications box) and `out-app.html` (Rate limit box).
 - Data fact: `send_log.created_at` per `app_login` provides the date;
   `view.FormatAge` is already used on other pages for relative ages.
-- Layout decision from this session: a sixth column breaks the «30 days»
-  header on both 1280 and 1400 widths, so the date goes as a second line
-  inside the «30 days» cell.
-- Wording variants compared: `sent …` vs `last send …`, each with a third row
-  («quiet», 0 msg) honestly saying `no mail in 90 days` instead of a fake
-  date.
-- Frames rendered from the variant HTML in `dev/variants/` (mk4.py)
-  headless-Edge on vendored Bulma 1.0.4 + panel theme, 2× scale, one window
-  per width; they are mockup renders, not container shots.
+- Retention fact: `send_log` keeps 90 days by default
+  (`store.SendLogRetentionDaysDefault`), configurable 7–365 in
+  Server › Settings. A row with no send therefore says `no send in N days`
+  with N = the actual retention, never a fake date.
+- Why not a second line in the old stats cell: the column header said
+  «30 days» while the date could be older than that window (up to the
+  retention), so one cell would mix two different windows.
+- Frames: headless-Edge render of the built mockups on vendored Bulma 1.0.4 +
+  panel theme, 2× scale, one window per width; mockup renders, not container
+  shots.
 
-## Files
+## Files and SHA-256
 
-| File | What |
-|---|---|
-| `wording-sent-1400.png` / `wording-sent-1280.png` | Variant «sent 2 h ago» / «sent 2026-11-02» |
-| `wording-lastsend-1400.png` / `wording-lastsend-1280.png` | Variant «last send 2 h ago» / «last send 2026-11-02» |
+Final mockup frames (the decision above):
 
-## SHA-256
+| File | What | SHA-256 |
+|---|---|---|
+| `mockup-out-domain-1400.png` | Domain page: Last send column, three rows incl. «quiet» | `342616417df74f008aa6e3333c056c7afb05c1205b5410d41429f6f2947b96b2` |
+| `mockup-out-domain-1280.png` | Same, 1280 px | `a7ab1b914d19a3c7e5049c73eacebf9cb579b4f20856ec5f81c569e8786ee9db` |
+| `mockup-out-app-1400.png` | Application page: stats under Rate limit, no head lead | `940792c0e8d13e8f2f8de7b8ed18c745fad2320482dbc758953f4006ebd87fca` |
+| `mockup-out-app-1280.png` | Same, 1280 px | `f1e474965719b1da8f926a40ac43fe6b88457d7dd53e1d0014d4a5c2b1dc6ba1` |
 
-- `wording-sent-1400.png` `48ed9e35173f11fe54f17b49d14639170268e74b669ad3ac4a576e6475fde376`
-- `wording-sent-1280.png` `8326873f3eeaeb8377f233223bcafcfffdc20fb8b50d3fa7caea8bf20f2fe1ad`
-- `wording-lastsend-1400.png` `bcd2a4cab371d4857a3fc8f33da983f8e077207d593483ce3aecef3391d2e549`
-- `wording-lastsend-1280.png` `8a9090165d9753444f109b27c459a1457381c0fc0fb7f02a23ea50e66f3966c4`
+Earlier wording study (superseded by the decision above, kept for the record):
+
+| File | What | SHA-256 |
+|---|---|---|
+| `wording-sent-1400.png` | «sent 2 h ago» / «sent 2026-11-02», second line in the 30 days cell | `48ed9e35173f11fe54f17b49d14639170268e74b669ad3ac4a576e6475fde376` |
+| `wording-sent-1280.png` | Same, 1280 px | `8326873f3eeaeb8377f233223bcafcfffdc20fb8b50d3fa7caea8bf20f2fe1ad` |
+| `wording-lastsend-1400.png` | «last send 2 h ago» / «last send 2026-11-02» | `bcd2a4cab371d4857a3fc8f33da983f8e077207d593483ce3aecef3391d2e549` |
+| `wording-lastsend-1280.png` | Same, 1280 px | `8a9090165d9753444f109b27c459a1457381c0fc0fb7f02a23ea50e66f3966c4` |
 
 ## Status
 
-Awaiting the owner's wording choice; the mockup edit and `design:` commit
-follow it.
+Mockup agreed pending the owner's ok on the frames; implementation follows
+it.
