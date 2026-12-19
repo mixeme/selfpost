@@ -5,6 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+## [2.16.23] - 2026-12-19
+No migration; schema 14.
+
 ### Changed
 
 - **A domain's application table shows each login's last send, not its
