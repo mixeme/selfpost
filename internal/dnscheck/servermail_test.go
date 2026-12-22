@@ -39,13 +39,13 @@ func TestServerMailPublished(t *testing.T) {
 	}
 
 	// Cached like a domain, and re-read when forced.
-	before := f.lookups
+	before := f.lookups.Load()
 	c.ServerMail(serverMailQuery(), false)
-	if f.lookups != before {
-		t.Errorf("a second reading looked DNS up again (%d lookups)", f.lookups-before)
+	if f.lookups.Load() != before {
+		t.Errorf("a second reading looked DNS up again (%d lookups)", f.lookups.Load()-before)
 	}
 	c.ServerMail(serverMailQuery(), true)
-	if f.lookups == before {
+	if f.lookups.Load() == before {
 		t.Error("a forced reading used the cache")
 	}
 }
@@ -75,9 +75,9 @@ func TestServerMailCacheIsItsOwn(t *testing.T) {
 	}
 	c := newTestChecker(f)
 	c.Domain(serverMailQuery(), false)
-	before := f.lookups
+	before := f.lookups.Load()
 	c.ServerMail(serverMailQuery(), false)
-	if f.lookups == before {
+	if f.lookups.Load() == before {
 		t.Error("the server's mail check was answered from the domain's cache entry")
 	}
 }

@@ -75,6 +75,12 @@ func (f *follower) run(ctx context.Context) error {
 	}
 	f.consumed = start
 	f.r.Reset(f.f) // the reader buffered from the pre-seek position
+	// The file is open and the offset is set: nothing of the log before this
+	// point is read. A var so a test waits for it instead of sleeping a fixed
+	// time and appending into the dark (review 2026-12-22, the -race run).
+	if afterStart != nil {
+		afterStart()
+	}
 	// Rotated while the panel was down: the end of the old file first.
 	if f.tr.readRotated(f.handle) {
 		f.flush()

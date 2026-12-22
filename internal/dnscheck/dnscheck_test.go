@@ -4,6 +4,7 @@ import (
 	"context"
 	"net"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -21,8 +22,11 @@ type fakeResolver struct {
 
 	// fail names that must return a transient failure instead of an answer.
 	fail map[string]bool
-	// lookups counts every query, for the cache tests.
-	lookups int
+	// lookups counts every query, for the cache tests. It is atomic: ServerMail
+	// runs DKIM, SPF and DMARC concurrently, so the test reads it while the
+	// goroutines still write it unless the caller has joined them all
+	// (review 2026-12-22, the -race run).
+	lookups atomic.Int64
 }
 
 func notFound(name string) error {
@@ -30,7 +34,7 @@ func notFound(name string) error {
 }
 
 func (f *fakeResolver) LookupTXT(_ context.Context, name string) ([]string, error) {
-	f.lookups++
+	f.lookups.Add(1)
 	if f.fail[name] {
 		return nil, &net.DNSError{Err: "server misbehaving", Name: name, IsTemporary: true}
 	}
@@ -41,7 +45,7 @@ func (f *fakeResolver) LookupTXT(_ context.Context, name string) ([]string, erro
 }
 
 func (f *fakeResolver) LookupIPAddr(_ context.Context, host string) ([]net.IPAddr, error) {
-	f.lookups++
+	f.lookups.Add(1)
 	if f.fail[host] {
 		return nil, &net.DNSError{Err: "server misbehaving", Name: host, IsTemporary: true}
 	}
@@ -52,7 +56,7 @@ func (f *fakeResolver) LookupIPAddr(_ context.Context, host string) ([]net.IPAdd
 }
 
 func (f *fakeResolver) LookupAddr(_ context.Context, addr string) ([]string, error) {
-	f.lookups++
+	f.lookups.Add(1)
 	if f.fail[addr] {
 		return nil, &net.DNSError{Err: "i/o timeout", Name: addr, IsTimeout: true}
 	}
@@ -63,7 +67,7 @@ func (f *fakeResolver) LookupAddr(_ context.Context, addr string) ([]string, err
 }
 
 func (f *fakeResolver) LookupMX(_ context.Context, name string) ([]*net.MX, error) {
-	f.lookups++
+	f.lookups.Add(1)
 	if v, ok := f.mx[name]; ok {
 		return v, nil
 	}
@@ -368,16 +372,16 @@ func TestResultsAreCachedAndForceBypassesTheCache(t *testing.T) {
 	c := newTestChecker(f)
 
 	c.Server("mail.example.com", false)
-	after := f.lookups
+	after := f.lookups.Load()
 	if after == 0 {
 		t.Fatal("the first check did not query the resolver")
 	}
 	c.Server("mail.example.com", false)
-	if f.lookups != after {
-		t.Errorf("a second check re-queried DNS: %d lookups, want %d", f.lookups, after)
+	if f.lookups.Load() != after {
+		t.Errorf("a second check re-queried DNS: %d lookups, want %d", f.lookups.Load(), after)
 	}
 	c.Server("mail.example.com", true)
-	if f.lookups == after {
+	if f.lookups.Load() == after {
 		t.Error("force did not bypass the cache")
 	}
 }
@@ -401,10 +405,10 @@ func TestForgetDropsTheCachedDomain(t *testing.T) {
 	f, q := dkimQuery(map[string][]string{"selfpost._domainkey.example.com": {testDKIMValue}})
 	c := newTestChecker(f)
 	c.Domain(q, false)
-	before := f.lookups
+	before := f.lookups.Load()
 	c.Forget(q.Name)
 	c.Domain(q, false)
-	if f.lookups == before {
+	if f.lookups.Load() == before {
 		t.Error("Forget did not drop the cached result")
 	}
 }

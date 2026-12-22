@@ -57,6 +57,12 @@ type StatusStore interface {
 // is a var so tests can shorten it.
 var pollInterval = time.Second
 
+// afterStart, when set, runs once the follower has opened the log and seeked
+// to its place, before anything of it is read: a test waits for it rather than
+// sleeping a fixed time and hoping the open has happened. It is nil in the
+// panel, where nothing waits (review 2026-12-22, the -race run).
+var afterStart func()
+
 // retentionInterval is how often the retention sweep runs (also once at
 // startup). It is a var so tests can shorten it.
 var retentionInterval = 6 * time.Hour

@@ -642,26 +642,47 @@ func TestFollowResumesAfterRestart(t *testing.T) {
 
 // startRun launches the tailer and returns a function that cancels it and waits
 // for a clean return, the way a panel restart bookends a run.
+//
+// The start is waited for, not slept through: afterStart closes a channel once
+// the follower has opened the log and seeked, so an append made by the caller
+// is read by this run and never falls into the window before the open. The
+// fixed 50 ms this used was a false pass or a false failure depending on the
+// machine's speed (review 2026-12-22, the -race run on the slower runner).
+//
+// The stop is registered as a test cleanup as well as returned: a t.Fatal
+// between the two - in waitFor, most likely - would otherwise leave the run
+// going, holding the test's mail.log open, and TempDir could not remove it on
+// Windows or under -race. The returned function keeps a stop deterministic.
 func startRun(t *testing.T, path string, cs *captureStore) func() {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
+	started := make(chan struct{})
+	afterStart = func() { close(started) }
+	t.Cleanup(func() { afterStart = nil })
 	go func() { done <- Run(ctx, path, cs, func() int { return 90 }, nil, nil) }()
-	// follow() opens and seeks on start; give it a moment before the caller
-	// appends, so the append is not raced by the initial open.
-	time.Sleep(50 * time.Millisecond)
-	return func() {
-		t.Helper()
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
 		cancel()
-		select {
-		case err := <-done:
-			if err != nil {
-				t.Fatalf("Run: %v", err)
-			}
-		case <-time.After(2 * time.Second):
-			t.Fatal("Run did not return after cancel")
-		}
+		t.Fatal("the tailer did not open the log")
 	}
+	var once sync.Once
+	stop := func() {
+		once.Do(func() {
+			cancel()
+			select {
+			case err := <-done:
+				if err != nil {
+					t.Fatalf("Run: %v", err)
+				}
+			case <-time.After(5 * time.Second):
+				t.Fatal("Run did not return after cancel")
+			}
+		})
+	}
+	t.Cleanup(stop)
+	return stop
 }
 
 func appendLine(t *testing.T, path, line string) {
