@@ -1,6 +1,7 @@
 package store
 
 import (
+	"errors"
 	"fmt"
 	"testing"
 	"time"
@@ -340,5 +341,29 @@ func TestComputeAutoMaxMessagesBounds(t *testing.T) {
 	}
 	if got := computeAutoMaxMessages(SendStats{Total: 100, AvgPerHour: 500}, 2.0, 100, 3600); got != 100 {
 		t.Fatalf("capped: max = %d, want the level-1 ceiling 100", got)
+	}
+}
+
+// A recalc of a row that is no longer automatic writes nothing: the
+// administrator may switch to manual while it is computed (RV-M7).
+func TestRecalcDoesNotOverwriteAHandSetLimit(t *testing.T) {
+	st := openTestStore(t)
+	d, _ := st.AddDomain("example.com", "selfpost")
+	for i := 0; i < 10; i++ {
+		if err := st.InsertQueued(SendLogEntry{QueueID: fmt.Sprintf("Q%d", i), Domain: "example.com", AppLogin: "app1", To: "t@x.net"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The row the recalculation read is auto; the stored one is now manual.
+	handSet := RateLimit{Scope: RateLimitScopeDomain, RefID: d.ID, Mode: RateLimitModeManual, MaxMessages: 7, WindowSeconds: 600}
+	if err := st.SetRateLimit(handSet); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecalcAutoRateLimit(RateLimitScopeDomain, d.ID, 90, 100, 3600); !errors.Is(err, ErrNotAutoRateLimit) {
+		t.Fatalf("recalc of a manual limit = %v, want ErrNotAutoRateLimit", err)
+	}
+	rl, ok, _ := st.GetRateLimit(RateLimitScopeDomain, d.ID)
+	if !ok || rl.Mode != RateLimitModeManual || rl.MaxMessages != 7 || rl.WindowSeconds != 600 {
+		t.Fatalf("the hand-set limit became %+v", rl)
 	}
 }

@@ -86,6 +86,30 @@ func (s *Store) listAutoRateLimits() ([]RateLimit, error) {
 	return out, rows.Err()
 }
 
+// setAutoRateLimit writes a recalculated limit only while it is still an
+// automatic one: the row was read (or listed) a moment earlier, and the
+// administrator may have switched it to manual since. An unconditional upsert
+// here overwrote a hand-set ceiling with the computed one (review 2026-12-22,
+// RV-M7); ErrNotAutoRateLimit says the row is no longer auto and nothing was
+// written.
+func (s *Store) setAutoRateLimit(rl RateLimit) error {
+	res, err := s.db.Exec(
+		`UPDATE rate_limits
+		    SET max_messages = ?, window_seconds = ?, auto_multiplier = ?, auto_updated_at = ?
+		  WHERE scope = ? AND ref_id = ? AND mode = ?`,
+		rl.MaxMessages, rl.WindowSeconds, rl.AutoMultiplier,
+		rl.AutoUpdatedAt.UTC().Format(time.RFC3339),
+		rl.Scope, rl.RefID, RateLimitModeAuto,
+	)
+	if err != nil {
+		return fmt.Errorf("set auto rate limit: %w", err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotAutoRateLimit
+	}
+	return nil
+}
+
 func (s *Store) recalcAutoRateLimit(rl RateLimit, retentionDays, l1Max, l1Window int) error {
 	if !rl.IsAuto() {
 		return fmt.Errorf("not auto mode")
@@ -129,7 +153,7 @@ func (s *Store) recalcAutoRateLimit(rl RateLimit, retentionDays, l1Max, l1Window
 		rl.AutoMultiplier = mult
 	}
 
-	return s.SetRateLimit(rl)
+	return s.setAutoRateLimit(rl)
 }
 
 // computeAutoMaxMessages turns an average send rate into a ceiling for one
