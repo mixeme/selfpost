@@ -102,11 +102,13 @@ func (m *Module) renderLogin(w http.ResponseWriter, status int, formErr string) 
 }
 
 // submitLogin checks a sign-in. Its limits are per address and username,
-// and per address alone at ten times that, and only a failure counts: one
-// stranger behind the proxy everyone shares no longer locks every
+// and per address alone at ten times that, and only a failure counts: a
+// stranger behind a proxy the panel was told of no longer locks every
 // administrator out, nor does a day of signing in (security audit
-// 2026-10-17, A1). A refusal and a lockout are logged, a few lines per
-// address in a window (A8).
+// 2026-10-17, A1). While TRUSTED_PROXY_CIDR is empty the address is the
+// proxy's for everyone, and the shared hundred can lock sign-in out - an
+// accepted risk (security.md, review 2026-12-22 RV-H1). A refusal and a
+// lockout are logged, a few lines per address in a window (A8).
 func (m *Module) submitLogin(w http.ResponseWriter, r *http.Request) {
 	m.proxyWatch.see(r, m.trustedProxies)
 	addr := limitAddr(r, m.trustedProxies)

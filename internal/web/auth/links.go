@@ -139,8 +139,11 @@ func (m *Module) HandleReset(w http.ResponseWriter, r *http.Request) {
 		m.view.Render(w, http.StatusOK, "login-reset", view.NewReset(m.cfg.Hostname, ""))
 	case http.MethodPost:
 		// Per address and username, and per address alone at ten times
-		// that: one stranger behind a shared proxy cannot stop everyone
-		// asking for a link (security audit 2026-10-17, A1).
+		// that: one stranger behind a named proxy cannot stop everyone
+		// asking for a link (security audit 2026-10-17, A1). While
+		// TRUSTED_PROXY_CIDR is empty the address is the proxy's for every
+		// visitor, so the 50 alone are shared and a stranger can spend
+		// them - an accepted risk (security.md, review 2026-12-22 RV-H1).
 		m.proxyWatch.see(r, m.trustedProxies)
 		addr := limitAddr(r, m.trustedProxies)
 		tooMany := func() {
@@ -248,7 +251,9 @@ const deadLink = "This link has expired or was already used."
 
 // allowLink is the limit of a link's page: per link, so that nobody can use up
 // another's, and per address at a ceiling high enough for everyone behind one
-// proxy (security audit 2026-10-17, A1).
+// proxy (security audit 2026-10-17, A1) - once the proxy is named; until then
+// the address is shared and the ceiling is everyone's (security.md, review
+// 2026-12-22 RV-H1).
 func (m *Module) allowLink(r *http.Request, token string) bool {
 	m.proxyWatch.see(r, m.trustedProxies)
 	if !m.linkAddrLimiter.Allow(limitAddr(r, m.trustedProxies)) {

@@ -116,7 +116,8 @@ The panel is exposed to the internet — the items below are **not optional**.
   2026-10-17, A7: nothing reaches the requester; the wording said "after
   expiry").
 - Rate limiting on `/setup/<token>` per client address (an IPv6 one per
-  /64), separate from login.
+  /64), separate from login; behind an unnamed proxy the address is shared,
+  so a stranger can close setup for the window (accepted risk, below).
 - Token comparison is **constant-time** (`subtle.ConstantTimeCompare`).
 - Failed attempts do **not** invalidate the token early (protects setup from
   being DoS-ed).
@@ -159,8 +160,9 @@ The panel is exposed to the internet — the items below are **not optional**.
   attempt back, so only failures count. An IPv6 client is one address per
   /64. Behind a reverse proxy the panel does not trust (`TRUSTED_PROXY_CIDR`
   empty) every visitor has the proxy's address: a stranger there can then
-  lock one name, or spray a hundred, but not lock everyone out at the
-  per-name size (until `2.14.4` the one key was the address, successes
+  lock one name, and spend the shared hundred to lock sign-in for everyone
+  (an accepted risk - the per-name size stays out of reach, but the address
+  bucket is shared; until `2.14.4` the one key was the address, successes
   counted, and ten requests of any body locked every administrator out -
   security audit 2026-10-17, A1, A9). When the first requests after a start
   all come from one private peer with `X-Forwarded-For` and no proxy is
@@ -218,8 +220,10 @@ The panel is exposed to the internet — the items below are **not optional**.
   reset for a day; signing in, and a global administrator setting a
   password on Server › Users, still work, and only a link that went out
   counts - and a link's page to 30 requests in 15 minutes per link
-  (300 per address alone), so one stranger behind a shared proxy cannot stop
-  the others asking for or opening a link (`2.14.4`; audit A1). A link's page changes nothing
+  (300 per address alone), so one stranger behind a named proxy cannot stop
+  the others asking for or opening a link (`2.14.4`; audit A1). Until the
+  proxy is named, those alone-limits are one bucket for every visitor and a
+  stranger can spend them (accepted risk, below). A link's page changes nothing
   on `GET` (a mail scanner opens links): the button does. Setting a password
   from a link ends every session of the account and every other reset link.
   Changing the account e-mail asks for the current password, as the password
@@ -980,6 +984,21 @@ deferred item from the roadmap.
   uses with another mode is refused and told that mode - not the domain -
   so the form tells whether some domain forwards to a given host and port.
   Accepted with the rest of this item.
+- **Behind an unnamed proxy every address limit is shared.** With
+  `TRUSTED_PROXY_CIDR` empty (the compose default) and a reverse proxy in
+  front, the panel counts every visitor under the proxy's one address
+  (`guide.md`, `TRUSTED_PROXY_CIDR`): a stranger can spend the 100 sign-in
+  failures, the 50 reset requests and the 300 link-page requests of 15
+  minutes, and setup's ten a minute - closing those to everyone for the
+  window. The per-name and per-link buckets still hold: no one name is
+  locked beyond its own ten, no one link beyond its own 30. Accepted for the
+  single-operator installation on 2026-12-22, because trusting
+  `X-Forwarded-For` by default would let any client forge its address where
+  no proxy exists, and a default gateway is only a heuristic (review
+  2026-12-22, RV-H1). The panel logs the case once and Health names the
+  address to set. Revisit if more than one operator's panel sits behind one
+  proxy; the fix is `TRUSTED_PROXY_CIDR` (or `TRUST_PROXY_GATEWAY`) in every
+  such installation, which the guide already asks for.
 - **Account's username is saved without the password.** Changing the
   e-mail on Account asks for the current password since `2.14.0`, on the
   password change's limit: it is where a reset link goes, so whoever could

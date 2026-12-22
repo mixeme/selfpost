@@ -33,9 +33,10 @@ type Module struct {
 
 	// loginLimiter counts failed sign-ins per address and username,
 	// loginAddrLimiter per address alone at ten times that; setupLimiter
-	// counts setup requests per address. Neither address bucket is one a
-	// stranger behind the same proxy fills for everyone at the per-user size
-	// (limitkeys.go).
+	// counts setup requests per address. The per-name bucket is one a
+	// stranger behind the same proxy cannot fill for everyone; the address
+	// buckets he can spend for everyone while the proxy is unnamed - an
+	// accepted risk (security.md, review 2026-12-22 RV-H1).
 	loginLimiter     *rateLimiter
 	loginAddrLimiter *rateLimiter
 	setupLimiter     *rateLimiter
