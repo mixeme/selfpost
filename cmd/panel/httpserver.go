@@ -16,6 +16,7 @@ import (
 	"github.com/mixeme/selfpost/internal/postfix"
 	"github.com/mixeme/selfpost/internal/store"
 	"github.com/mixeme/selfpost/internal/web"
+	"github.com/mixeme/selfpost/internal/web/handlers"
 )
 
 // mailStack is the panel's domain and application services plus the on-disk
@@ -51,28 +52,43 @@ func newMailStack(cfg config, st *store.Store) *mailStack {
 	}
 }
 
-// Resync rebuilds the selector table and Postfix's maps from SQLite and
-// reloads Postfix — the same work as the Health page's Reload button.
-func (m *mailStack) Resync() error {
-	if err := m.Domains.Resync(); err != nil {
-		return fmt.Errorf("dkim resync: %w", err)
-	}
-	if err := m.Apps.Resync(); err != nil {
-		return fmt.Errorf("postfix resync: %w", err)
+// resyncSteps is the one sequence that rebuilds everything the mail path
+// reads. The two callers that need it - the first boot after a restore
+// (Resync) and Health's Reload configuration (handlers.Config.ReloadSteps) -
+// take it from here instead of writing it twice: the two copies had already
+// drifted before 2.5.4 (review 2026-12-22, § Architecture, item 2). The order
+// is the mail path's: the selector table, then Postfix's sender map, then the
+// relay maps and the filter lists, then the DMARC maps.
+//
+// The steps follow the environment: the inbound ones only with the relay on,
+// the DMARC one only with reports on.
+func (m *mailStack) resyncSteps() []handlers.RebuildStep {
+	steps := []handlers.RebuildStep{
+		{Name: "the DKIM selector table", Run: m.Domains.Resync},
+		{Name: "the sender map", Run: m.Apps.Resync},
 	}
 	if m.inboundEnabled {
-		if err := m.Inbound.Resync(); err != nil {
-			return fmt.Errorf("inbound maps resync: %w", err)
-		}
-		// The filter's configuration names all six list files; they exist from
-		// the first start, empty until an entry is added.
-		if err := m.Lists.Sync(); err != nil {
-			return fmt.Errorf("filter lists resync: %w", err)
-		}
+		steps = append(steps,
+			handlers.RebuildStep{Name: "the inbound relay maps", Run: m.Inbound.Resync},
+			// The filter's configuration names all six list files; they exist
+			// from the first start, empty until an entry is added.
+			handlers.RebuildStep{Name: "the filter lists", Run: m.Lists.Sync},
+		)
 	}
 	if m.dmarcEnabled {
-		if err := m.DMARC.Resync(); err != nil {
-			return fmt.Errorf("dmarc maps resync: %w", err)
+		steps = append(steps, handlers.RebuildStep{Name: "the DMARC report maps", Run: m.DMARC.Resync})
+	}
+	return steps
+}
+
+// Resync runs every step, and stops at the first failure, naming it.
+// Postfix's reload is the caller's (each rebuild asks it itself when a file
+// changed; the Reload button asks it after its last step so that whatever is
+// on disk is re-read).
+func (m *mailStack) Resync() error {
+	for _, s := range m.resyncSteps() {
+		if err := s.Run(); err != nil {
+			return fmt.Errorf("%s: %w", s.Name, err)
 		}
 	}
 	return nil
@@ -137,6 +153,9 @@ func newPanel(cfg config, st *store.Store) (*web.Server, error) {
 		SendLogRetentionEnvDefault: cfg.retentionDays,
 
 		InboundSpamLogRetentionEnvDefault: cfg.inboundSpamLogRetentionDays,
+		// The Reload configuration button runs this stack's own sequence, the
+		// same one Resync does: one list, not two that can drift.
+		ReloadSteps: ms.resyncSteps(),
 	}, cfg.setupTokenPath)
 }
 

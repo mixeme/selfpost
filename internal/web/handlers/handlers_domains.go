@@ -189,31 +189,18 @@ func (h *Handlers) HandleReload(w http.ResponseWriter, r *http.Request) {
 	if _, ok := h.requireGlobal(w, r); !ok {
 		return
 	}
-	type step struct {
-		name string
-		run  func() error
-	}
-	steps := []step{
-		{"the DKIM selector table", h.domains.Resync},
-		{"the sender map", h.apps.Resync},
-	}
-	if h.cfg.InboundEnabled && h.inbound != nil {
-		steps = append(steps, step{"the inbound relay maps", h.inbound.Resync})
-	}
-	if h.cfg.InboundEnabled && h.lists != nil {
-		steps = append(steps, step{"the filter lists", h.lists.Sync})
-	}
-	if h.dmarc != nil && h.dmarc.Enabled() {
-		steps = append(steps, step{"the DMARC report maps", h.dmarc.Resync})
-	}
+	// The sequence is the mail stack's (Config.ReloadSteps), the same one the
+	// first boot after a restore runs; the button only adds the reload at its
+	// end.
+	steps := append([]RebuildStep{}, h.cfg.ReloadSteps...)
 	// A rebuild that changed nothing asked no reload (security audit
 	// 2026-10-17, W6): this button re-reads whatever is on disk.
-	steps = append(steps, step{"Postfix's reload", h.apps.ReloadPostfix})
+	steps = append(steps, RebuildStep{"Postfix's reload", h.apps.ReloadPostfix})
 	for _, s := range steps {
-		if err := s.run(); err != nil {
-			logf("panel: manual reload (%s): %v", s.name, err)
+		if err := s.Run(); err != nil {
+			logf("panel: manual reload (%s): %v", s.Name, err)
 			page := h.healthView(r, "")
-			page.Flash = &view.Flash{Error: true, Text: view.Plain("Reload failed at " + s.name + "; what came before it was written and re-read. The panel's log says why.")}
+			page.Flash = &view.Flash{Error: true, Text: view.Plain("Reload failed at " + s.Name + "; what came before it was written and re-read. The panel's log says why.")}
 			h.view.Render(w, http.StatusInternalServerError, "health", page)
 			return
 		}

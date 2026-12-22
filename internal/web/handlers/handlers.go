@@ -67,6 +67,21 @@ type Config struct {
 	// InboundSpamLogRetentionEnvDefault is INBOUND_SPAM_LOG_RETENTION_DAYS at
 	// panel start, the same bootstrap and fallback for the inbound journal.
 	InboundSpamLogRetentionEnvDefault int
+	// ReloadSteps is the one sequence that rebuilds everything the mail path
+	// reads - the selector table, the sender map, the relay maps and filter
+	// lists, the DMARC maps - with each step's name. The Reload configuration
+	// button runs it and then Postfix's reload. It is the same list the first
+	// boot after a restore runs (cmd/panel mailStack.Resync): the two used to
+	// be written twice and had drifted (review 2026-12-22, § Architecture,
+	// item 2). nil means no step can be rebuilt here, and the button says so.
+	ReloadSteps []RebuildStep
+}
+
+// RebuildStep is one step of the mail-path rebuilds: its name, for the Health
+// message a failure leaves, and what it runs.
+type RebuildStep struct {
+	Name string
+	Run  func() error
 }
 
 // Handlers holds dependencies for authenticated panel routes.

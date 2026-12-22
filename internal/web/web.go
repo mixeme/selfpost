@@ -123,6 +123,11 @@ type Config struct {
 	// InboundSpamLogRetentionEnvDefault is INBOUND_SPAM_LOG_RETENTION_DAYS at
 	// panel start.
 	InboundSpamLogRetentionEnvDefault int
+	// ReloadSteps is the mail stack's one rebuild sequence, which the Reload
+	// configuration button runs (handlers.Config.ReloadSteps). It comes from
+	// the process's one mail stack, so the button and the first boot after a
+	// restore cannot drift apart (review 2026-12-22, § Architecture, item 2).
+	ReloadSteps []handlers.RebuildStep
 }
 
 // Server is the panel HTTP application.
@@ -180,6 +185,7 @@ func New(st *store.Store, domains *domain.Service, apps *app.Service, inboundSvc
 		SendLogRetentionEnvDefault: cfg.SendLogRetentionEnvDefault,
 
 		InboundSpamLogRetentionEnvDefault: cfg.InboundSpamLogRetentionEnvDefault,
+		ReloadSteps:                       cfg.ReloadSteps,
 	}, v, dnscheck.New(cfg.DNSResolvers), &health.MachineSampler{}, a)
 	return &Server{cfg: cfg, auth: a, handlers: h}, nil
 }

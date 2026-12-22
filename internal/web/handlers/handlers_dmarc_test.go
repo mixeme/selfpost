@@ -311,6 +311,14 @@ func TestReloadWritesTheDMARCMapsAndSaysWhereItFailed(t *testing.T) {
 	// on.
 	s.h.domains = domain.NewService(s.h.store, domain.NewKeys(t.TempDir()), s.h.apps, "mail")
 	s.h.machine = &health.MachineSampler{}
+	// The button runs the mail stack's sequence (Config.ReloadSteps): this
+	// stand stands in for the parts it has, in the same order and with the
+	// same names.
+	s.h.cfg.ReloadSteps = []RebuildStep{
+		{Name: "the DKIM selector table", Run: s.h.domains.Resync},
+		{Name: "the sender map", Run: s.h.apps.Resync},
+		{Name: "the DMARC report maps", Run: s.h.dmarc.Resync},
+	}
 	rec := postFormAs(s.h.HandleReload, globalPrincipal, "/server/health/reload", nil, url.Values{})
 	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/server/health?reloaded=1" {
 		t.Fatalf("reload = %d, Location %q", rec.Code, rec.Header().Get("Location"))
@@ -320,6 +328,7 @@ func TestReloadWritesTheDMARCMapsAndSaysWhereItFailed(t *testing.T) {
 	}
 
 	s.h.dmarc = dmarc.NewService(s.h.store, failingDMARCMaps{}, "mail.example.org", true)
+	s.h.cfg.ReloadSteps[len(s.h.cfg.ReloadSteps)-1].Run = s.h.dmarc.Resync
 	rec = postFormAs(s.h.HandleReload, globalPrincipal, "/server/health/reload", nil, url.Values{})
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("a failed reload = %d, want 500", rec.Code)
