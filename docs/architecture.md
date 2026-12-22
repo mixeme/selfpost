@@ -1104,10 +1104,24 @@ Multi-store writes that must land in more than one place (SQLite row,
 also where the rollback of a partial failure lives. Handlers may call
 `store` directly for single-table reads and simple writes (sessions, users,
 send-log queries); the first-run setup-token file is read and written in
-`web` itself. The adapters below the services are the only code that knows
-about Postfix, the milter protocol, DNS or the log file, which is what makes them
-substitutable in tests — `milter.Store`, `app.SenderMaps` and
-`logtail.StatusStore` are the seams the unit tests replace with fakes.
+`web` itself. Only the adapters below the services **run** the infrastructure —
+`postfix`, the milter protocol, DNS queries, the log file, the machine's
+readings — and `milter.Store`, `app.SenderMaps` and `logtail.StatusStore` are
+the seams the unit tests replace with fakes.
+
+A page may call an adapter directly for its own reading, and `internal/web`
+and `internal/web/handlers` do: the DNS checker for Settings, a domain's
+records and Inbound's MX (`web/handlers` → `dnscheck`), the queue and the log
+lines of a message (`postfix.Queue`, `logtail.QueueLines`, `logtail.TailLines`),
+and the probes behind Health (`health`). That is a read, not a write: nothing
+in the handler layer writes a Postfix map, a key, `sasldb2` or the log, and a
+reading the page needs is taken where it is made rather than copied into a
+service with no rule of its own. The seam is for the tests: `dnscheck.New(nil)`
+answers offline, `postfix.QueueListing` is a var, and `health`'s probes have
+fakes. (Before the 2026-12-22 review the rule was written as "the adapters are
+the only code that knows about Postfix, DNS or the log", which the handler
+imports already contradicted; the review's § Architecture, "the documentation
+against code", is what this paragraph settles.)
 
 ```mermaid
 flowchart TB
@@ -1131,11 +1145,12 @@ flowchart TB
     appSvc["internal/app"]
     inboundSvc["internal/inbound"]
     dmarcSvc["internal/dmarc"]
+    testmailSvc["internal/testmail — the test message's scenario"]
   end
   subgraph persistence ["Persistence"]
     store["internal/store — SQLite, embedded schema"]
   end
-  subgraph adapters ["Adapters — the only infrastructure-aware code"]
+  subgraph adapters ["Adapters — infrastructure, behind seams for the tests"]
     postfix["internal/postfix"]
     milterPkg["internal/milter"]
     logtail["internal/logtail"]
@@ -1158,6 +1173,16 @@ flowchart TB
   web --> dnscheck
   web --> health
   web --> secretfile
+  %% A page's own reading, taken where it is made (§ Code layers): Health's
+  %% probes and the settings' lookups, a message's queue id and log lines, the
+  %% queue listing. Reads only; no write to a map, a key or the log from here.
+  handlersPkg --> dnscheck
+  handlersPkg --> health
+  handlersPkg --> postfix
+  handlersPkg --> logtail
+  handlersPkg --> testmailSvc
+  testmailSvc --> logtail
+  testmailSvc --> store
   domainSvc --> store
   appSvc --> store
   inboundSvc --> store
@@ -1206,7 +1231,7 @@ full backups also archive the operator's `./certs` PEM files when present.
 ### Database
 
 The schema is an embedded baseline, `internal/store/migrations/0001_init.sql`,
-and the migrations after it (`0002` to `0014` today; the next is `0015`),
+and the migrations after it (`0002` to `0015` today; the next is `0016`),
 applied by `store.Open` in file order; `PRAGMA user_version` counts the files
 applied and
 `PRAGMA application_id` is `0x53503230` ("SP20"). There is no 1.x migration
