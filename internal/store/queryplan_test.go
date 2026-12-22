@@ -45,6 +45,9 @@ func TestSendLogQueriesUseTheirIndexes(t *testing.T) {
 	oneDomain, oneDomainArgs := page(SendLogFilter{DomainIDs: []int64{1}})
 	oneApp, oneAppArgs := page(SendLogFilter{AllDomains: true, AppLogin: "app1"})
 	byName, byNameArgs := page(SendLogFilter{AllDomains: true, Domain: "example.com"})
+	bySent, bySentArgs := page(SendLogFilter{AllDomains: true, Status: StatusSent})
+	byBounced, byBouncedArgs := page(SendLogFilter{AllDomains: true, Status: StatusBounced})
+	sentCountWhere, sentCountArgs := sendLogWhere(SendLogFilter{AllDomains: true, Status: StatusSent})
 
 	for _, c := range []struct {
 		name  string
@@ -73,6 +76,16 @@ func TestSendLogQueriesUseTheirIndexes(t *testing.T) {
 			[]string{"SEARCH send_log USING INDEX idx_send_log_app_login (app_login=?)"}, false},
 		{"a page of a domain by name", byName, byNameArgs,
 			[]string{"SEARCH send_log USING INDEX idx_send_log_domain (domain=?)"}, false},
+		// The status alone (review 2026-12-22, RV-M5): without a partial index
+		// per status it was a SCAN of the whole log, as literal or as
+		// parameter; the index is read for the status the query names, and
+		// only that status's rows are visited.
+		{"a page of one status", bySent, bySentArgs,
+			[]string{"USING INDEX idx_send_log_sent"}, false},
+		{"a page of a final status", byBounced, byBouncedArgs,
+			[]string{"USING INDEX idx_send_log_bounced"}, false},
+		{"the count of one status", `SELECT COUNT(*) FROM send_log` + sentCountWhere, sentCountArgs,
+			[]string{"USING COVERING INDEX idx_send_log_sent"}, false},
 		{"a refusal line", attachRefusalLineQuery,
 			[]any{"line", ReasonLimit, ReasonClient, "a@example.com", "192.0.2.1", since, since, since, "app1"},
 			[]string{
@@ -90,7 +103,11 @@ func TestSendLogQueriesUseTheirIndexes(t *testing.T) {
 				}
 			}
 			for _, line := range strings.Split(plan, "\n") {
-				if strings.HasPrefix(line, "SCAN send_log") || strings.HasPrefix(line, "SCAN l") {
+				// A bare SCAN is the whole table. SCAN … USING INDEX of a
+				// partial index visits only the rows its WHERE keeps (the
+				// status pages, RV-M5), which is what those rows are for; the
+				// want above names the index each query must get.
+				if (strings.HasPrefix(line, "SCAN send_log") || strings.HasPrefix(line, "SCAN l")) && !strings.Contains(line, "USING") {
 					t.Errorf("the plan walks the whole send log:\n%s", plan)
 				}
 				if !c.sorts && strings.Contains(line, "TEMP B-TREE FOR ORDER BY") {
