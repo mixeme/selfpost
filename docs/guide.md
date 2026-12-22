@@ -1237,9 +1237,12 @@ CLI's standard error, the panel's log).
 The panel button and this command call the same code path: a consistent SQLite
 snapshot via `VACUUM INTO`, then a gzip tar of `data/` (minus diagnostics) plus
 deploy files. `docker exec` runs the command as root, so it reads the private
-key whatever its permissions.
+key whatever its permissions. The archive holds the DKIM keys and the panel's
+secret, so keep it to yourself: the shell's `>` creates the file with your
+umask, hence `umask 077` first (the CLI's own `-o` file is 0600 already).
 
 ```sh
+umask 077
 docker exec <container> selfpost-backup > selfpost-backup.tar.gz
 ```
 
@@ -1258,6 +1261,7 @@ usually `certs/`):
 
 ```sh
 docker compose down
+umask 077
 tar czf ../selfpost-backup.tar.gz .
 docker compose up -d
 ```
@@ -1274,6 +1278,7 @@ the data volume:
 
 ```sh
 docker compose down
+umask 077
 tar czf ../selfpost-data.tar.gz ./data
 docker compose up -d
 ```
@@ -1434,6 +1439,7 @@ does not read `/data` and performs no version check. Start one normally
 (step 5, but on an empty project you have not unpacked yet), then:
 
 ```sh
+umask 077
 docker exec -i <container> selfpost-backup -decrypt < backup.spbk > selfpost-backup.tar.gz
 ```
 
@@ -1497,6 +1503,7 @@ A full backup has to be turned back into a plain archive before it can be
 unpacked into `/data`, which the CLI does with the same password:
 
 ```sh
+umask 077
 docker exec -i <container> selfpost-backup -decrypt < backup.spbk > backup.tar.gz
 ```
 
@@ -1525,6 +1532,7 @@ version.
 not written on the command line:
 
 ```sh
+umask 077
 SELFPOST_BACKUP_PASSWORD="$PW" docker exec -e SELFPOST_BACKUP_PASSWORD <container> selfpost-backup > backup.spbk
 ```
 
