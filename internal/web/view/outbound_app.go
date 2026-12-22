@@ -65,8 +65,10 @@ type OutApp struct {
 	Rate        AppRateLimit
 	// Stats is the mail of the statistics window, in the foot of the Rate
 	// limit box (the mockup out-app.html): the numbers the limit is set from
-	// sit beside it. Zero for the form that adds an application.
-	Stats Foot
+	// sit beside it. nil for the form that adds an application, which has no
+	// window to show - a value here made the template's {{if .Stats}} always
+	// true and drew an empty band under the box (review 2026-12-22, RV-M20).
+	Stats *Foot
 
 	recalc string
 }
@@ -187,7 +189,7 @@ func AppRowActions(domainID, id int64, login string) []RowAction {
 func (p *OutApp) WithApplication(domainID, id int64, total, peak int64, avg string, days int) *OutApp {
 	own := DomainHref(domainID) + "/applications/" + strconv.FormatInt(id, 10)
 	p.Action = own
-	p.Stats = Foot{Facts: []Fact{
+	p.Stats = &Foot{Facts: []Fact{
 		{Label: plural(int64(days), "day", "days") + " of mail", Value: Plain(FormatMessages(total) + " · peak " + FormatCount(peak) + "/h")},
 		{Label: "Average", Value: Plain(avg + " msg/h")},
 	}}

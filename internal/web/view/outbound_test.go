@@ -345,6 +345,14 @@ func TestOutAppNewFormAddsAnApplication(t *testing.T) {
 		`<span class="tag is-light">inactive</span>`, `placeholder="alerts@example.org"`,
 	)
 	pageLacks(t, "New application", out, ` readonly`, `data-confirm`, `/password`)
+	// No statistics window exists before an application does, so the Rate
+	// limit box has no foot band: a value where the template asks for a
+	// pointer made {{if .Stats}} always true and drew an empty one
+	// (review 2026-12-22, RV-M20).
+	pageLacks(t, "New application", out, `sp-box-foot`, `<dt>30 days of mail</dt>`)
+	if got := strings.Count(out, `class="box"`); got != 3 {
+		t.Errorf("%d boxes, want the three parts of the form", got)
+	}
 	if p.Head.Actions != nil {
 		t.Error("the form that adds an application has buttons for one that does not exist")
 	}
