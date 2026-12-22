@@ -38,9 +38,30 @@ func NewService(st *store.Store, maps Maps, hostname string, enabled bool) *Serv
 func (s *Service) Enabled() bool { return s.enabled }
 
 // Resync rebuilds the Postfix allow-list and transport maps from SQLite.
+// SetDomainReportAddress saves where domain's aggregate reports go and rebuilds
+// the allow-lists in the same step, under the rebuild's lock: the handler used
+// to write the store and then ask for the rebuild, which is a second layer of
+// service in the handler and a window where Postfix would accept for an old
+// address (review 2026-12-22, § Architecture, item 1). The address is the one
+// the handler validated ("", the hosted one, or a typed one).
+func (s *Service) SetDomainReportAddress(domainID int64, rua string) error {
+	s.resyncMu.Lock()
+	defer s.resyncMu.Unlock()
+	if err := s.store.SetDomainDMARCAddress(domainID, rua); err != nil {
+		return err
+	}
+	return s.resyncLocked()
+}
+
+// Resync rebuilds the Postfix allow-list and transport maps from SQLite.
 func (s *Service) Resync() error {
 	s.resyncMu.Lock()
 	defer s.resyncMu.Unlock()
+	return s.resyncLocked()
+}
+
+// resyncLocked is the rebuild, with the lock already held.
+func (s *Service) resyncLocked() error {
 	if !s.enabled {
 		return s.maps.RebuildDMARCMaps(postfix.DMARCMapsConfig{})
 	}

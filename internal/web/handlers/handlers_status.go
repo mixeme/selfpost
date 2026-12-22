@@ -14,9 +14,9 @@ import (
 	"github.com/mixeme/selfpost/internal/dnscheck"
 	"github.com/mixeme/selfpost/internal/health"
 	"github.com/mixeme/selfpost/internal/legal"
-	"github.com/mixeme/selfpost/internal/logtail"
 	"github.com/mixeme/selfpost/internal/notify"
 	"github.com/mixeme/selfpost/internal/store"
+	"github.com/mixeme/selfpost/internal/testmail"
 	"github.com/mixeme/selfpost/internal/update"
 	"github.com/mixeme/selfpost/internal/web/validate"
 	"github.com/mixeme/selfpost/internal/web/view"
@@ -146,26 +146,20 @@ func (h *Handlers) HandleHealthRecheck(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/server/health?rechecked=1", http.StatusSeeOther)
 }
 
-// testMessagesPerHour is how many test messages the panel sends in an hour,
-// counted from the send log, whoever asked: a form that sends mail must not
-// become a way to send a lot of it.
-const testMessagesPerHour = 10
-
 // HandleTestMessage sends the panel's test message (test-email; owner
 // 2026-10-13, its sender his choice of 2026-10-16): from postmaster@ the
-// hostname to the one address typed, as notifications go - through
-// sendmail, signed by the signer's local socket with the key of the
-// server's own name. The row is written first, with the Message-ID the
-// tailer awaits to give it its queue id, and the browser goes to it: its
-// page follows the message to the receiving server. Global role only; one
-// address (validate.AccountEmail refuses a list, as it does a name that
-// reads as an option); ten an hour.
+// hostname to the one address typed, as notifications go. The scenario - the
+// row written first under the hour's limit, the Message-ID the tailer awaits,
+// the rollback when Postfix did not take it - is the testmail service's
+// (internal/testmail); this handler validates the form and renders its
+// outcome. Global role only; one address (validate.AccountEmail refuses a
+// list, as it does a name that reads as an option); ten an hour.
 func (h *Handlers) HandleTestMessage(w http.ResponseWriter, r *http.Request) {
 	p, ok := h.requireGlobal(w, r)
 	if !ok {
 		return
 	}
-	from := notify.From(h.cfg.Hostname)
+	from := testmail.From(h.cfg.Hostname)
 	to := ""
 	fail := func(status int, msg string) {
 		page := h.healthView(r, "")
@@ -181,46 +175,31 @@ func (h *Handlers) HandleTestMessage(w http.ResponseWriter, r *http.Request) {
 		fail(http.StatusBadRequest, "Enter one e-mail address.")
 		return
 	}
-	id, err := notify.NewMessageID(h.cfg.Hostname)
-	if err != nil {
-		logf("panel: test message: %v", err)
-		fail(http.StatusInternalServerError, "Internal error. Please try again.")
-		return
-	}
-	const subject = "SelfPost test message"
-	now := time.Now()
-	body := "A test message from SelfPost at " + h.cfg.Hostname + ", sent from Server › Health on " +
-		now.Format("2006-01-02 at 15:04 MST") + ".\n\nIt came from this server, signed with the DKIM key of its own name. " +
-		"Its page in the panel's Outbound log shows what this mail server answered.\n"
-	// The hour's limit is counted and the row written in one transaction:
-	// two requests arriving together cannot both pass it (RV-M3).
-	row, err := h.store.InsertTestMessageIfUnderAtMost(h.cfg.Hostname, from, to, subject, now.Add(-time.Hour), testMessagesPerHour)
-	if errors.Is(err, store.ErrTestMessageLimit) {
+	// The scenario is the testmail service's: the row under the hour's limit,
+	// the hand-over, and the rollback when Postfix did not take it (review
+	// 2026-12-22, § Architecture, item 1).
+	res, err := testmail.Send(h.store, h.testMail, h.cfg.Hostname, to, time.Now())
+	switch {
+	case errors.Is(err, testmail.ErrLimit):
 		fail(http.StatusTooManyRequests, "Ten test messages have gone in the last hour. Please try again later.")
 		return
-	}
-	if err != nil {
-		logf("panel: test message: %v", err)
-		fail(http.StatusInternalServerError, "Internal error. Please try again.")
-		return
-	}
-	logtail.AwaitMessageID(id, row)
-	if err := h.testMail.SendWithID(to, subject, body, id); errors.Is(err, notify.ErrTimeout) {
-		// postdrop may have queued it after all: the row and the awaited id
-		// stay, and the row's page shows what became of it - or the sweep
-		// closes the row once the id is no longer awaited.
-		logf("panel: test message to %s (send log %d): %v", to, row, err)
-	} else if err != nil {
-		logtail.ForgetMessageID(id)
-		if derr := h.store.DeleteSendLogRow(row); derr != nil {
-			logf("panel: test message: %v", derr)
-		}
+	case errors.Is(err, testmail.ErrTimeout):
+		// postdrop may have queued it after all: the row stays, and the
+		// browser goes to it.
+	case errors.Is(err, testmail.ErrRefused):
 		logf("panel: test message to %s: %v", to, err)
 		fail(http.StatusBadGateway, "Postfix did not take the message; the container log says why.")
 		return
+	case errors.Is(err, testmail.ErrNoAddress):
+		fail(http.StatusBadRequest, "Enter one e-mail address.")
+		return
+	case err != nil:
+		logf("panel: test message: %v", err)
+		fail(http.StatusInternalServerError, "Internal error. Please try again.")
+		return
 	}
-	logf("panel: user %d sent a test message to %s (send log %d)", p.ID, to, row)
-	http.Redirect(w, r, "/outbound/log/"+strconv.FormatInt(row, 10), http.StatusSeeOther)
+	logf("panel: user %d sent a test message to %s (send log %d)", p.ID, to, res.Row)
+	http.Redirect(w, r, res.RowPath(), http.StatusSeeOther)
 }
 
 // healthView is the Health page for the request: the checks behind the cards

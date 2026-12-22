@@ -64,12 +64,20 @@ func (h *Handlers) HandleDomainDMARC(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.store.SetDomainDMARCAddress(d.ID, rua); err != nil {
+	// The save and the allow-lists' rebuild are the service's one step
+	// (SetDomainReportAddress), under the rebuild's lock: no reader sees an
+	// address that Postfix is not yet accepting for. With ingest off the
+	// service is still there (it rebuilds the empty maps), and the address
+	// is what a later start allows.
+	if h.dmarc == nil {
+		refuse(http.StatusInternalServerError, "Could not save DMARC settings. Please check the logs and try again.")
+		return
+	}
+	if err := h.dmarc.SetDomainReportAddress(d.ID, rua); err != nil {
 		logf("panel: domain %d: save dmarc rua: %v", d.ID, err)
 		refuse(http.StatusInternalServerError, "Could not save DMARC settings. Please check the logs and try again.")
 		return
 	}
-	h.resyncDMARC("domain report address")
 	h.dns.Forget(d.Name)
 	http.Redirect(w, r, fmt.Sprintf("/outbound/domains/%d?dmarc=1", d.ID), http.StatusSeeOther)
 }
