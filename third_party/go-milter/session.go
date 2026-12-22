@@ -5,15 +5,21 @@ import (
 	"bytes"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"io"
 	"log"
 	"net"
 	"net/textproto"
+	"runtime/debug"
 	"strings"
 	"time"
 )
 
 var errCloseSession = errors.New("Stop current milter processing")
+
+// maxPacketSize limits the command byte and payload before allocation
+// (upstream v0.5.0, PATCHES.md).
+const maxPacketSize = 1 << 20
 
 // milterSession keeps session state during MTA communication
 type milterSession struct {
@@ -41,6 +47,12 @@ func readPacket(conn net.Conn, timeout time.Duration) (*Message, error) {
 	var length uint32
 	if err := binary.Read(conn, binary.BigEndian, &length); err != nil {
 		return nil, err
+	}
+	if length == 0 {
+		return nil, errors.New("milter: invalid zero-length packet")
+	}
+	if length > maxPacketSize {
+		return nil, fmt.Errorf("milter: packet length %d exceeds %d bytes", length, maxPacketSize)
 	}
 
 	// read packet data
@@ -113,6 +125,11 @@ func (m *milterSession) Process(msg *Message) (Response, error) {
 	case CodeConn:
 		// new connection, get hostname
 		hostname := readCString(msg.Data)
+		// Upstream v0.5.0 (PATCHES.md): the family byte is read below, so the
+		// hostname's NUL and that byte must be there.
+		if len(msg.Data) < len(hostname)+2 {
+			return nil, errors.New("milter: malformed connect command")
+		}
 		msg.Data = msg.Data[len(hostname)+1:]
 		// get protocol family
 		protocolFamily := msg.Data[0]
@@ -144,6 +161,11 @@ func (m *milterSession) Process(msg *Message) (Response, error) {
 			newModifier(m))
 
 	case CodeMacro:
+		// Upstream v0.5.0 (PATCHES.md): the stage byte is read below, so the
+		// data must have one.
+		if len(msg.Data) == 0 {
+			return nil, errors.New("milter: malformed macro command")
+		}
 		// define macros
 		m.macros = make(map[string]string)
 		// convert data to Go strings
@@ -232,7 +254,15 @@ func (m *milterSession) Process(msg *Message) (Response, error) {
 
 // HandleMilterComands processes all milter commands in the same connection
 func (m *milterSession) HandleMilterCommands() {
-	defer m.conn.Close()
+	// Upstream v0.5.0 (PATCHES.md): a panic in a backend or in parsing one
+	// packet ends this connection, not the process the panel runs in.
+	defer func() {
+		if v := recover(); v != nil {
+			log.Printf("panic handling command: %v\n%s", v, debug.Stack())
+		}
+
+		m.conn.Close()
+	}()
 
 	for {
 		msg, err := m.ReadPacket()

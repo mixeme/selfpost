@@ -226,17 +226,12 @@ func TestMilterClient_UsualFlow(t *testing.T) {
 	hdr.Add("x-empty-header", "")
 	act, err = session.Header(hdr)
 	assertAction(act, err, ActContinue)
-	if len(mm.Hdr) != 3 {
-		t.Fatal("Unexpected header length:", len(mm.Hdr))
-	}
-	if val := mm.Hdr.Get("From"); val != "from@example.org" {
-		t.Fatal("Wrong From header:", val)
-	}
-	if val := mm.Hdr.Get("To"); val != "to@example.org" {
-		t.Fatal("Wrong To header:", val)
-	}
-	if val := mm.Hdr.Get("x-empty-header"); val != "" {
-		t.Fatal("Wrong To header:", val)
+	// SelfPost patch (PATCHES.md): headers are handed over one by one through
+	// Header and not kept, so Headers gets an empty map - upstream would hand
+	// the three here. The rest of the flow (body, modify actions) still runs;
+	// what the patch changes is asserted, not skipped.
+	if len(mm.Hdr) != 0 {
+		t.Fatal("SelfPost keeps no headers, but Headers got", len(mm.Hdr))
 	}
 
 	modifyActs, act, err := session.BodyReadFrom(bytes.NewReader(bytes.Repeat([]byte{'A'}, 128000)))

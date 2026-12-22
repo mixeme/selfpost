@@ -79,3 +79,14 @@ jobs:
           go vet ./...
           go test -c -o /dev/null .
           go run honnef.co/go/tools/cmd/staticcheck@2026.2.2 ./...
+
+      # The vendored go-milter is a module of its own (a replace), so
+      # ./... above never runs its tests - and one of them was red for a
+      # while unnoticed (review 2026-12-22, RV-M22). It is run here, with
+      # the race detector the runner's gcc allows and the packet checks of
+      # v0.5.0 ported into it deserve.
+      - name: Test the vendored go-milter
+        working-directory: third_party/go-milter
+        run: |
+          go vet ./...
+          CGO_ENABLED=1 go test -race ./...
