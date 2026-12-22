@@ -102,7 +102,7 @@
           </div>
         </div>
         <div class="box" id="log-tailer" data-order="4">
-          <div class="sp-box-head"><span class="sp-no">04</span><h2>Log tailer</h2><div class="sp-end"><span class="tag is-success is-light">reading</span></div><a class="sp-help" href="help.html#log-tailer" title="What the tailer reads and what it costs when it cannot"><i class="ti ti-help-circle"></i></a></div>
+          <div class="sp-box-head"><span class="sp-no">04</span><h2>Log tailer</h2><div class="sp-end"><span class="tag is-success is-light">ok</span></div><a class="sp-help" href="help.html#log-tailer" title="What the tailer reads and what it costs when it cannot"><i class="ti ti-help-circle"></i></a></div>
           <div class="table-container"><table class="table is-fullwidth">
             <thead><tr><th>Period</th><th>Not reading</th></tr></thead>
             <tbody>
@@ -111,7 +111,7 @@
             </tbody>
           </table></div>
           <div class="sp-box-body">
-            <p class="sp-muted">The tailer reads Postfix's <span class="sp-mono">mail.log</span> and puts each delivery on its message. While it cannot read the file, messages stay queued on their pages and nothing is lost - the lines are read once it can, from where it stopped. One short gap is a log rotation and is not counted; a longer one is, and the card warns when the file has not been read for five minutes.</p>
+            <p class="sp-muted">The tailer reads Postfix's <span class="sp-mono">mail.log</span> and puts each delivery on its message. While it cannot read the file, messages stay queued on their pages and nothing is lost - the lines are read once it can, from where it stopped. One short gap is a log rotation and is not counted; a longer one is, and the card warns once the tailer has stopped reading, for five minutes or more.</p>
           </div>
         </div>
         <div class="box" id="hostname" data-order="6">
