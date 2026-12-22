@@ -77,6 +77,11 @@ func TestIngestKeepsEachDomainsReportsApart(t *testing.T) {
 	}
 	defer st.Close()
 	now := time.Now().UTC()
+	for _, d := range []string{"quiet.example", "flooded.example"} {
+		if _, err := st.AddDomain(d, "selfpost"); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if _, err := st.InsertDMARCReport(store.DMARCReport{
 		Domain: "quiet.example", Reporter: "genuine", ReportID: "1", PeriodBegin: now, PeriodEnd: now, ReceivedAt: now.Add(-time.Hour),
 	}); err != nil {

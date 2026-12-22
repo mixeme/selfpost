@@ -1,6 +1,7 @@
 package store
 
 import (
+	"errors"
 	"testing"
 	"time"
 )
@@ -13,6 +14,9 @@ func TestDMARCReportRoundTrip(t *testing.T) {
 	defer st.Close()
 
 	now := time.Now().UTC().Truncate(time.Second)
+	if _, err := st.AddDomain("example.com", "sel"); err != nil {
+		t.Fatal(err)
+	}
 	_, err = st.InsertDMARCReport(DMARCReport{
 		Domain:      "example.com",
 		Reporter:    "google.com",
@@ -42,6 +46,36 @@ func TestDMARCReportRoundTrip(t *testing.T) {
 	}
 }
 
+// A report for a domain that is not there - deleted between the sender's
+// check and the insert - is refused, not stored under the name's next owner
+// (review 2026-12-22, RV-M4).
+func TestInsertDMARCReportRefusesAMissingDomain(t *testing.T) {
+	st := openTestStore(t)
+	now := time.Now().UTC()
+	if _, err := st.InsertDMARCReport(DMARCReport{
+		Domain: "gone.example", Reporter: "r", ReportID: "1", PeriodBegin: now, PeriodEnd: now, ReceivedAt: now,
+	}); !errors.Is(err, ErrNoSuchReportDomain) {
+		t.Fatalf("err = %v, want ErrNoSuchReportDomain", err)
+	}
+	if list, _ := st.ListDMARCReports(DMARCReportScope{AllDomains: true}, 10); len(list) != 0 {
+		t.Errorf("%d report(s) stored for a missing domain", len(list))
+	}
+	d, _ := st.AddDomain("gone.example", "sel")
+	if _, err := st.InsertDMARCReport(DMARCReport{
+		Domain: "gone.example", Reporter: "r", ReportID: "2", PeriodBegin: now, PeriodEnd: now, ReceivedAt: now,
+	}); err != nil {
+		t.Fatalf("with the domain added: %v", err)
+	}
+	if err := st.DeleteDomain(d.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.InsertDMARCReport(DMARCReport{
+		Domain: "gone.example", Reporter: "r", ReportID: "3", PeriodBegin: now, PeriodEnd: now, ReceivedAt: now,
+	}); !errors.Is(err, ErrNoSuchReportDomain) {
+		t.Fatalf("after the domain was deleted: err = %v, want ErrNoSuchReportDomain", err)
+	}
+}
+
 func TestPruneDMARCReports(t *testing.T) {
 	st, err := Open(t.TempDir() + "/test.db")
 	if err != nil {
@@ -50,6 +84,9 @@ func TestPruneDMARCReports(t *testing.T) {
 	defer st.Close()
 
 	old := time.Now().UTC().AddDate(0, 0, -120)
+	if _, err := st.AddDomain("example.com", "sel"); err != nil {
+		t.Fatal(err)
+	}
 	for i := 0; i < 3; i++ {
 		if _, err := st.InsertDMARCReport(DMARCReport{
 			Domain: "example.com", Reporter: "r", ReportID: string(rune('a' + i)),
@@ -73,6 +110,9 @@ func TestListDMARCReportsEmptyListIsNoRows(t *testing.T) {
 	st := openTestStore(t)
 	now := time.Now().UTC()
 	for _, domain := range []string{"a.example", "b.example"} {
+		if _, err := st.AddDomain(domain, "sel"); err != nil {
+			t.Fatal(err)
+		}
 		if _, err := st.InsertDMARCReport(DMARCReport{
 			Domain: domain, Reporter: "r", ReportID: domain,
 			PeriodBegin: now.Add(-24 * time.Hour), PeriodEnd: now, ReceivedAt: now,

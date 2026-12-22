@@ -79,9 +79,17 @@ type DMARCIngestStats struct {
 	IngestOK       bool
 }
 
+// ErrNoSuchReportDomain is a DMARC report for a domain this relay does not
+// have: the domain was deleted between the sender's check and the insert, or
+// it was never here.
+var ErrNoSuchReportDomain = errors.New("no such domain for the DMARC report")
+
 // InsertDMARCReport stores a parsed report and its records, replacing any prior
 // row with the same reporter/report_id/domain triple; the prior report's
-// records go with it by ON DELETE CASCADE (see DeleteDomain).
+// records go with it by ON DELETE CASCADE (see DeleteDomain). The domain is
+// looked up inside the transaction: a report that arrived for a domain deleted
+// - and maybe added again - meanwhile is ErrNoSuchReportDomain, not a row
+// under the name's new owner (review 2026-12-22, RV-M4).
 func (s *Store) InsertDMARCReport(rep DMARCReport) (int64, error) {
 	// The first statement is a write (see UpdateStatus).
 	tx, err := s.db.Begin()
@@ -89,6 +97,14 @@ func (s *Store) InsertDMARCReport(rep DMARCReport) (int64, error) {
 		return 0, fmt.Errorf("begin insert dmarc report: %w", err)
 	}
 	defer tx.Rollback()
+
+	var n int
+	if err := tx.QueryRow(`SELECT COUNT(*) FROM domains WHERE name = ? COLLATE NOCASE`, strings.TrimSpace(rep.Domain)).Scan(&n); err != nil {
+		return 0, fmt.Errorf("domain of dmarc report: %w", err)
+	}
+	if n == 0 {
+		return 0, ErrNoSuchReportDomain
+	}
 
 	if _, err := tx.Exec(
 		`DELETE FROM dmarc_reports WHERE reporter = ? AND report_id = ? AND domain = ?`,

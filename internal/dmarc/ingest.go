@@ -56,9 +56,12 @@ func readAtMost(r io.Reader, limit int64) ([]byte, error) {
 // the report claims is checked twice before anything is stored — it must be a
 // domain this relay actually sends for, and, when the report arrived at a
 // per-domain hosted address (dmarc-reports+<domain>@<hostname>), it must be the
-// domain that address is tagged for. Without this a stranger could file reports
-// under someone else's domain, skew the panel's alignment figures, and push
-// genuine reports out through the retention cap.
+// domain that address is tagged for. The tag is checked here; the domain's
+// existence inside the insert's transaction (store.InsertDMARCReport), so a
+// domain deleted meanwhile cannot take the report under its new owner. Without
+// this a stranger could file reports under someone else's domain, skew the
+// panel's alignment figures, and push genuine reports out through the
+// retention cap.
 func IngestMessage(st *store.Store, r io.Reader, recipient string, receivedAt time.Time) error {
 	raw, err := readAtMost(r, MaxMessage)
 	if errors.Is(err, errTooLarge) {
@@ -76,7 +79,7 @@ func IngestMessage(st *store.Store, r io.Reader, recipient string, receivedAt ti
 		return rejected(err)
 	}
 	recipient = strings.ToLower(strings.TrimSpace(recipient))
-	if err := checkReportDomain(st, parsed.Domain, recipient); err != nil {
+	if err := checkReportDomain(parsed.Domain, recipient); err != nil {
 		return err
 	}
 	rep := store.DMARCReport{
@@ -107,17 +110,22 @@ func IngestMessage(st *store.Store, r io.Reader, recipient string, receivedAt ti
 		})
 	}
 	if _, err := st.InsertDMARCReport(rep); err != nil {
+		if errors.Is(err, store.ErrNoSuchReportDomain) {
+			return rejected(fmt.Errorf("%q is not a domain configured on this relay", rep.Domain))
+		}
 		return err
 	}
 	return st.PruneDMARCReports(rep.Domain)
 }
 
-// checkReportDomain refuses a report whose policy domain is not one of this
-// relay's sending domains, or is not the +tag of the address it was delivered
-// to. Every mailbox here is a hosted one, tagged with its domain
-// (AllowedRecipients), so an address without a tag is no mailbox of a domain
-// and its report belongs to none (security audit 2026-10-17, W1).
-func checkReportDomain(st *store.Store, domain, recipient string) error {
+// checkReportDomain refuses a report whose policy domain is not the +tag of
+// the address it was delivered to. Every mailbox here is a hosted one, tagged
+// with its domain (AllowedRecipients), so an address without a tag is no
+// mailbox of a domain and its report belongs to none (security audit
+// 2026-10-17, W1). Whether the domain exists is checked inside the insert's
+// transaction (store.InsertDMARCReport), not here: a separate query would let
+// a domain deleted meanwhile reappear under the name's new owner (RV-M4).
+func checkReportDomain(domain, recipient string) error {
 	if domain == "" {
 		return rejected(fmt.Errorf("no policy domain"))
 	}
@@ -127,13 +135,6 @@ func checkReportDomain(st *store.Store, domain, recipient string) error {
 	}
 	if tagged != domain {
 		return rejected(fmt.Errorf("domain %q does not match the address it was sent to (%s)", domain, recipient))
-	}
-	ok, err := st.DomainExists(domain)
-	if err != nil {
-		return err
-	}
-	if !ok {
-		return rejected(fmt.Errorf("%q is not a domain configured on this relay", domain))
 	}
 	return nil
 }

@@ -229,10 +229,16 @@ func TestDMARCHubForAnAdministratorWithoutOutboundDomains(t *testing.T) {
 	lacks(t, "hub", rec.Body.String(), "example.org", "Outlook.com", `<table`, `<h2>Ingest</h2>`)
 }
 
-// The global role sees the ingest box and every report, including those of a
-// domain that has since been removed.
+// The global role sees the ingest box and every report. A report of a removed
+// domain cannot exist since RV-M4: the insert checks the domain inside its
+// transaction and deleting a domain deletes its reports - so this stands a
+// domain up, files the report, and removes the domain after.
 func TestDMARCHubForTheGlobalRoleSeesEverything(t *testing.T) {
 	s := newDMARCStand(t)
+	d, err := s.h.store.AddDomain("gone.example.net", "sel")
+	if err != nil {
+		t.Fatal(err)
+	}
 	if _, err := s.h.store.InsertDMARCReport(store.DMARCReport{
 		Domain: "gone.example.net", Reporter: "yahoo.com", ReportID: "gone", ReceivedAt: time.Now(),
 		PeriodBegin: time.Now().Add(-24 * time.Hour), PeriodEnd: time.Now(), PassCount: 3,
@@ -242,4 +248,9 @@ func TestDMARCHubForTheGlobalRoleSeesEverything(t *testing.T) {
 
 	body := getBody(t, s.h.HandleDMARCList, "/outbound/dmarc")
 	has(t, "hub", body, `<h2>Ingest</h2>`, `<h2>Recent reports</h2>`, `example.org`, `Outlook.com`, `gone.example.net`, `yahoo.com`)
+
+	if err := s.h.store.DeleteDomain(d.ID); err != nil {
+		t.Fatal(err)
+	}
+	lacks(t, "hub", getBody(t, s.h.HandleDMARCList, "/outbound/dmarc"), `gone.example.net`, `yahoo.com`)
 }
