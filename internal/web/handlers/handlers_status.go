@@ -181,16 +181,6 @@ func (h *Handlers) HandleTestMessage(w http.ResponseWriter, r *http.Request) {
 		fail(http.StatusBadRequest, "Enter one e-mail address.")
 		return
 	}
-	n, err := h.store.CountTestMessagesSince(from, time.Now().Add(-time.Hour))
-	if err != nil {
-		logf("panel: test message: %v", err)
-		fail(http.StatusInternalServerError, "Internal error. Please try again.")
-		return
-	}
-	if n >= testMessagesPerHour {
-		fail(http.StatusTooManyRequests, "Ten test messages have gone in the last hour. Please try again later.")
-		return
-	}
 	id, err := notify.NewMessageID(h.cfg.Hostname)
 	if err != nil {
 		logf("panel: test message: %v", err)
@@ -202,7 +192,13 @@ func (h *Handlers) HandleTestMessage(w http.ResponseWriter, r *http.Request) {
 	body := "A test message from SelfPost at " + h.cfg.Hostname + ", sent from Server › Health on " +
 		now.Format("2006-01-02 at 15:04 MST") + ".\n\nIt came from this server, signed with the DKIM key of its own name. " +
 		"Its page in the panel's Outbound log shows what this mail server answered.\n"
-	row, err := h.store.InsertTestMessage(h.cfg.Hostname, from, to, subject)
+	// The hour's limit is counted and the row written in one transaction:
+	// two requests arriving together cannot both pass it (RV-M3).
+	row, err := h.store.InsertTestMessageIfUnderAtMost(h.cfg.Hostname, from, to, subject, now.Add(-time.Hour), testMessagesPerHour)
+	if errors.Is(err, store.ErrTestMessageLimit) {
+		fail(http.StatusTooManyRequests, "Ten test messages have gone in the last hour. Please try again later.")
+		return
+	}
 	if err != nil {
 		logf("panel: test message: %v", err)
 		fail(http.StatusInternalServerError, "Internal error. Please try again.")

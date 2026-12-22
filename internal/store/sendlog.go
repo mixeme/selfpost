@@ -94,6 +94,50 @@ func (s *Store) InsertTestMessage(domain, from, to, subject string) (int64, erro
 	return res.LastInsertId()
 }
 
+// ErrTestMessageLimit is the panel's ten test messages an hour, reached:
+// InsertTestMessageIfUnderAtMost wrote no row.
+var ErrTestMessageLimit = errors.New("test message limit reached")
+
+// InsertTestMessageIfUnderAtMost is InsertTestMessage under the hourly limit,
+// counted and inserted in one transaction: of two requests arriving together
+// the second sees the first's row. It returns ErrTestMessageLimit instead of a
+// row once max test messages from addr are in the log since.
+func (s *Store) InsertTestMessageIfUnderAtMost(domain, from, to, subject string, since time.Time, max int) (int64, error) {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return 0, fmt.Errorf("insert test message: %w", err)
+	}
+	defer tx.Rollback()
+	// The insert is under the count, and the write before the commit takes the
+	// lock (users.go, SaveUser): a second transaction waits here and counts
+	// the first one's row.
+	var n int
+	if err := tx.QueryRow(`SELECT COUNT(*) FROM send_log WHERE from_addr = ? AND app_login = '' AND created_at >= ?`,
+		from, since.UTC().Format(time.RFC3339)).Scan(&n); err != nil {
+		return 0, fmt.Errorf("count test messages: %w", err)
+	}
+	if n >= max {
+		return 0, ErrTestMessageLimit
+	}
+	now := time.Now().UTC().Format(time.RFC3339)
+	res, err := tx.Exec(
+		`INSERT INTO send_log (queue_id, domain, app_login, from_addr, to_addr, subject, status, created_at, updated_at)
+		 VALUES ('', ?, '', ?, ?, ?, ?, ?, ?)`,
+		domain, from, to, subject, StatusQueued, now, now,
+	)
+	if err != nil {
+		return 0, fmt.Errorf("insert test message: %w", err)
+	}
+	id, err := res.LastInsertId()
+	if err != nil {
+		return 0, fmt.Errorf("insert test message: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, fmt.Errorf("insert test message: %w", err)
+	}
+	return id, nil
+}
+
 // SetSendLogQueueID gives a row that has none the queue id Postfix assigned
 // its message. A row that has one keeps it.
 func (s *Store) SetSendLogQueueID(id int64, queueID string) error {

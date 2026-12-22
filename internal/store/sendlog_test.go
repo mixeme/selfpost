@@ -1,6 +1,7 @@
 package store
 
 import (
+	"errors"
 	"sort"
 	"strings"
 	"testing"
@@ -498,6 +499,29 @@ func TestALoginTakenAgainStartsWithNoNumbers(t *testing.T) {
 	}
 	if n, _ := st.CountMessages(RateLimitScopeApp, "news", time.Now().Add(-time.Hour)); n != 1 {
 		t.Fatalf("level-2 count of the new news = %d, want its own one", n)
+	}
+}
+
+// The hour's limit is counted and the row written together: the second
+// request sees the first's row, and none is written over the limit.
+func TestInsertTestMessageIfUnderAtMost(t *testing.T) {
+	st := openTestStore(t)
+	from := "postmaster@mail.example.org"
+	since := time.Now().Add(-time.Hour)
+	for i := range 2 {
+		if _, err := st.InsertTestMessageIfUnderAtMost("mail.example.org", from, "a@elsewhere.example", "SelfPost test message", since, 2); err != nil {
+			t.Fatalf("message %d: %v", i+1, err)
+		}
+	}
+	if _, err := st.InsertTestMessageIfUnderAtMost("mail.example.org", from, "a@elsewhere.example", "SelfPost test message", since, 2); !errors.Is(err, ErrTestMessageLimit) {
+		t.Fatalf("the third over a limit of two = %v, want ErrTestMessageLimit", err)
+	}
+	if n, _ := st.CountTestMessagesSince(from, since); n != 2 {
+		t.Errorf("%d rows, want two", n)
+	}
+	// Another sender has its own count.
+	if _, err := st.InsertTestMessageIfUnderAtMost("mail.example.org", "postmaster@other.example.org", "a@elsewhere.example", "s", since, 2); err != nil {
+		t.Errorf("another sender: %v", err)
 	}
 }
 
