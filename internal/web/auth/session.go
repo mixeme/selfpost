@@ -128,6 +128,10 @@ func (s *sessionStore) DestroyOthers(userID int64, keep string) {
 	}
 }
 
+// IDLE is the sliding idle window, for a caller that issues a session row
+// itself.
+func (s *sessionStore) IDLE() time.Duration { return s.idle }
+
 // DestroyAll invalidates every session of the user.
 func (s *sessionStore) DestroyAll(userID int64) {
 	if err := s.store.DeleteUserSessions(userID); err != nil {

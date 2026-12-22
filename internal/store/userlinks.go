@@ -161,9 +161,10 @@ func (s *Store) ConfirmEmail(userID int64, email string, now time.Time) (bool, e
 
 // TakeResetLink sets the password of the reset link with tokenHash, in one
 // transaction: the link is taken, the password set only while the account's
-// address is still the confirmed one the link was sent to, and the user's
-// other reset links go. ErrNoLink, and nothing changed, for a link that does
-// not hold - taken, expired, or of an address the account no longer has.
+// address is still the confirmed one the link was sent to, the user's other
+// reset links go, and every session of the account ends with the password it
+// was opened under. ErrNoLink, and nothing changed, for a link that does not
+// hold - taken, expired, or of an address the account no longer has.
 func (s *Store) TakeResetLink(tokenHash, passwordHash string, now time.Time) (int64, error) {
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -190,6 +191,11 @@ func (s *Store) TakeResetLink(tokenHash, passwordHash string, now time.Time) (in
 	if _, err := tx.Exec(`DELETE FROM user_links WHERE user_id = ? AND purpose = ?`, l.UserID, LinkReset); err != nil {
 		return 0, fmt.Errorf("take reset link: %w", err)
 	}
+	// The same transaction as the password: a session that outlived its
+	// password would be exactly the stolen-cookie case (RV-M2).
+	if _, err := tx.Exec(`DELETE FROM sessions WHERE user_id = ?`, l.UserID); err != nil {
+		return 0, fmt.Errorf("take reset link: end sessions: %w", err)
+	}
 	if err := tx.Commit(); err != nil {
 		return 0, fmt.Errorf("take reset link: %w", err)
 	}
@@ -201,6 +207,43 @@ func (s *Store) TakeResetLink(tokenHash, passwordHash string, now time.Time) (in
 func (s *Store) DeleteAllUserLinks() error {
 	if _, err := s.db.Exec(`DELETE FROM user_links`); err != nil {
 		return fmt.Errorf("delete user links: %w", err)
+	}
+	return nil
+}
+
+// ChangePassword sets the user's password from the Account form, in one
+// transaction with what a new password ends: every session but newSessionHash
+// (the browser making the change keeps a freshly issued one), and every reset
+// link. A delete that fails rolls the password back, so the page cannot report
+// a change whose revocations did not happen (review 2026-12-22, RV-M2).
+func (s *Store) ChangePassword(userID int64, passwordHash, newSessionHash string, expiresAt time.Time) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return fmt.Errorf("change password: %w", err)
+	}
+	defer tx.Rollback()
+	// A write first, so the deletes below see a committed state (users.go,
+	// SaveUser, on the write lock).
+	res, err := tx.Exec(`UPDATE users SET password_hash = ? WHERE id = ?`, passwordHash, userID)
+	if err != nil {
+		return fmt.Errorf("change password: %w", err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrUserNotFound
+	}
+	if _, err := tx.Exec(`DELETE FROM sessions WHERE user_id = ?`, userID); err != nil {
+		return fmt.Errorf("change password: end sessions: %w", err)
+	}
+	if _, err := tx.Exec(`INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)`,
+		newSessionHash, userID, time.Now().UTC().Format(time.RFC3339), expiresAt.UTC().Format(time.RFC3339),
+	); err != nil {
+		return fmt.Errorf("change password: issue session: %w", err)
+	}
+	if _, err := tx.Exec(`DELETE FROM user_links WHERE user_id = ? AND purpose = ?`, userID, LinkReset); err != nil {
+		return fmt.Errorf("change password: delete reset links: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("change password: %w", err)
 	}
 	return nil
 }

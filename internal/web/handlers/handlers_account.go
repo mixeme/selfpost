@@ -250,18 +250,17 @@ func (h *Handlers) HandleAccountPassword(w http.ResponseWriter, r *http.Request)
 		fail(http.StatusInternalServerError, "Internal error. Please try again.")
 		return
 	}
-	if err := h.store.UpdateUser(u.ID, u.Username, string(hash), u.Email); err != nil {
-		logf("panel: account: update password of user %d: %v", u.ID, err)
+	// The password, the end of the other sessions and of the reset links are
+	// one transaction, and the browser making the change keeps a session
+	// issued under the new password: a copy of the old cookie ends here
+	// (review 2026-12-22, RV-M1, RV-M2).
+	token, err := h.auth.ChangePassword(u.ID, string(hash))
+	if err != nil {
+		logf("panel: account: change password of user %d: %v", u.ID, err)
 		fail(http.StatusInternalServerError, "Could not save the password. Please check the logs and try again.")
 		return
 	}
-	if token, ok := h.auth.SessionToken(r); ok {
-		h.auth.DestroyOtherSessions(u.ID, token)
-	}
-	// A password set another way leaves no reset link behind it.
-	if err := h.store.DeleteUserLinks(u.ID, store.LinkReset); err != nil {
-		logf("panel: account: %v", err)
-	}
+	h.auth.SetSessionCookie(w, token)
 	logf("panel: user %d changed their password", u.ID)
 	http.Redirect(w, r, "/account?done=password", http.StatusSeeOther)
 }

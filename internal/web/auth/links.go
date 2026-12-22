@@ -346,7 +346,8 @@ func (m *Module) setPasswordFromLink(w http.ResponseWriter, r *http.Request, tok
 	// Taken only now, so a mistyped repeat does not use the link up; taken
 	// and the password set in one transaction, which also checks the
 	// address again (store.TakeResetLink): of two requests with the link one
-	// sets it, and a write that fails leaves the link to try again.
+	// sets it, and a write that fails leaves the link to try again. It also
+	// ends every session of the account in the same transaction (RV-M2).
 	if _, err := m.store.TakeResetLink(hashToken(token), string(hash), time.Now()); err != nil {
 		if errors.Is(err, store.ErrNoLink) {
 			dead()
@@ -356,7 +357,6 @@ func (m *Module) setPasswordFromLink(w http.ResponseWriter, r *http.Request, tok
 		fail(http.StatusInternalServerError, "Internal error. Please try again.")
 		return
 	}
-	m.sessions.DestroyAll(u.ID)
 	logf("panel: user %d set a new password from a reset link; every session was ended", u.ID)
 	http.Redirect(w, r, "/login?reset=done", http.StatusSeeOther)
 }

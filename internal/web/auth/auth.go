@@ -179,6 +179,25 @@ func (m *Module) DestroyOtherSessions(userID int64, keep string) {
 	m.sessions.DestroyOthers(userID, keep)
 }
 
+// ChangePassword sets the user's password and, in the same transaction, ends
+// every session (the one making the change gets a new token, returned to be
+// set as the cookie) and every reset link: a stolen copy of the old cookie
+// stops at once, not at the end of its sliding lifetime (review 2026-12-22,
+// RV-M1, RV-M2).
+func (m *Module) ChangePassword(userID int64, passwordHash string) (string, error) {
+	token := randomToken(32)
+	err := m.store.ChangePassword(userID, passwordHash, hashToken(token), time.Now().Add(m.sessions.IDLE()))
+	if err != nil {
+		return "", err
+	}
+	return token, nil
+}
+
+// SetSessionCookie hands the browser a session cookie, after ChangePassword.
+func (m *Module) SetSessionCookie(w http.ResponseWriter, token string) {
+	m.setSessionCookie(w, token)
+}
+
 // DestroyUserSessions invalidates every session of the user.
 func (m *Module) DestroyUserSessions(userID int64) {
 	m.sessions.DestroyAll(userID)

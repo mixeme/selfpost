@@ -246,6 +246,44 @@ func TestAccountPassword(t *testing.T) {
 	}
 }
 
+// A password change ends the session it was made from and issues a new one:
+// a copy of the old cookie stops working at once, not at the end of its
+// sliding lifetime, and the browser that made the change stays signed in
+// (review 2026-12-22, RV-M1).
+func TestAccountPasswordRotatesTheSession(t *testing.T) {
+	h, password := settingsServer(t)
+	u, _ := h.store.GetUser(globalPrincipal.ID)
+	oldToken := "the-session-that-will-be-replaced"
+	if err := h.store.CreateSession(oldToken, u.ID, time.Now().Add(24*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	r := httptest.NewRequest(http.MethodPost, "/account/password", strings.NewReader(url.Values{
+		"current_password": {password}, "new_password": {"a-fresh-password-1"}, "new_password_confirm": {"a-fresh-password-1"},
+	}.Encode()))
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	r.AddCookie(&http.Cookie{Name: "selfpost_session", Value: oldToken})
+	rec := httptest.NewRecorder()
+	h.HandleAccountPassword(rec, auth.RequestWithPrincipal(r, globalPrincipal))
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("POST /account/password = %d:\n%s", rec.Code, rec.Body.String())
+	}
+	if hasSession(t, h, oldToken) {
+		t.Error("the session the change was made from survived it")
+	}
+	var fresh string
+	for _, c := range rec.Result().Cookies() {
+		if c.Name == "selfpost_session" {
+			fresh = c.Value
+		}
+	}
+	if fresh == "" || fresh == oldToken {
+		t.Fatalf("the change issued %q", fresh)
+	}
+	if !hasSession(t, h, fresh) {
+		t.Error("the newly issued session does not work")
+	}
+}
+
 // A domain administrator has the same Account page; it is not a Server page.
 func TestAccountIsOpenToADomainAdministrator(t *testing.T) {
 	h, _ := settingsServer(t)

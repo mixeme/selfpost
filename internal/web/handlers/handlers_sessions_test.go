@@ -73,7 +73,8 @@ func addUser(t *testing.T, h *Handlers, username, password string) auth.Principa
 
 // Changing your own password signs out your other sessions, and only yours:
 // the Account page is open to every role, so it cannot reach into anybody
-// else's login.
+// else's login. The browser that made the change gets a new session and the
+// old one ends (review 2026-12-22, RV-M1).
 func TestAccountPasswordSignsOutOnlyTheUsersOtherSessions(t *testing.T) {
 	h, _ := settingsServer(t)
 	bob := addUser(t, h, "bob", "bobs-long-password-1")
@@ -91,8 +92,20 @@ func TestAccountPasswordSignsOutOnlyTheUsersOtherSessions(t *testing.T) {
 	if hasSession(t, h, bobOther) {
 		t.Error("the user's other session survived their password change")
 	}
-	if !hasSession(t, h, bobCurrent) {
-		t.Error("the session that changed the password was signed out")
+	if hasSession(t, h, bobCurrent) {
+		t.Error("the session that changed the password survived it")
+	}
+	var fresh string
+	for _, c := range rec.Result().Cookies() {
+		if c.Name == sessionCookieName {
+			fresh = c.Value
+		}
+	}
+	if fresh == "" || fresh == bobCurrent {
+		t.Fatalf("the change issued %q", fresh)
+	}
+	if !hasSession(t, h, fresh) {
+		t.Error("the newly issued session of the browser that changed the password does not work")
 	}
 	if !hasSession(t, h, aliceCurrent) {
 		t.Error("another user's session was signed out by someone else's password change")
