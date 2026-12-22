@@ -203,7 +203,7 @@ func TestMessagePageOfARefusedMessage(t *testing.T) {
 	if err := h.store.InsertRejected(store.SendLogEntry{
 		Domain: "bs.example.ru", AppLogin: "Queuer3C", From: "noreply@bs.example.ru", To: "late@example.ru", Subject: "Too many",
 	}); err != nil {
-		t.Skipf("the store has no InsertRejected to refuse a message with: %v", err)
+		t.Fatalf("insert a refused message: %v", err)
 	}
 	rows, err := h.store.QuerySendLog(store.SendLogFilter{AllDomains: true}, 1, 0)
 	if err != nil || len(rows) != 1 {
