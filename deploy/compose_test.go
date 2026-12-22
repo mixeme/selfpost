@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"regexp"
+	"strconv"
 	"testing"
 )
 
@@ -71,4 +72,44 @@ func TestComposePanelPublishIsParameterised(t *testing.T) {
 			": the host address and port must come from .env, and the container port" +
 			" must stay 8080 for the image's healthcheck")
 	}
+}
+
+// The stop budgets must nest: the panel plans up to 35 s to finish (5 s for
+// its requests and 30 s for the links it mails after them, serveHTTP), supervisord
+// must wait longer than that before it kills the panel, and Docker longer than
+// supervisord before it kills the container. The defaults were 10 s all the way
+// down, so a stop killed the panel mid-mail (review 2026-12-22, RV-M13).
+func TestComposeStopGraceNestsThePanelAndSupervisorBudgets(t *testing.T) {
+	compose, err := os.ReadFile("docker-compose.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	supervisord, err := os.ReadFile("../build/supervisord.conf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// serveHTTP's plan, as the code states it.
+	panelPlan := int64(5 + 30)
+	stopWait := seconds(t, regexp.MustCompile(`(?m)^stopwaitsecs=(\d+)$`).FindSubmatch(supervisord), "supervisord's stopwaitsecs")
+	grace := seconds(t, regexp.MustCompile(`(?m)^\s+stop_grace_period: (\d+)s$`).FindSubmatch(compose), "compose's stop_grace_period")
+	if stopWait <= panelPlan {
+		t.Errorf("supervisord waits %d s, the panel plans %d s: it would be killed mid-mail", stopWait, panelPlan)
+	}
+	if grace <= stopWait {
+		t.Errorf("Docker waits %d s, supervisord waits %d s: Docker would kill the container first", grace, stopWait)
+	}
+}
+
+// seconds reads the one capture of a match, and fails the test when the file
+// does not hold it at all.
+func seconds(t *testing.T, m [][]byte, what string) int64 {
+	t.Helper()
+	if m == nil {
+		t.Fatalf("%s is not in the file", what)
+	}
+	n, err := strconv.ParseInt(string(m[1]), 10, 64)
+	if err != nil {
+		t.Fatalf("%s: %v", what, err)
+	}
+	return n
 }

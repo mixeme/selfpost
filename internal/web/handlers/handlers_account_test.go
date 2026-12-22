@@ -141,7 +141,7 @@ func TestAccountFormsRefundARightCurrentPassword(t *testing.T) {
 // linkMailer keeps the links the panel would have mailed.
 type linkMailer struct{ sent []string }
 
-func (r *linkMailer) Send(to, subject, body string) error {
+func (r *linkMailer) Send(_ context.Context, to, subject, body string) error {
 	r.sent = append(r.sent, to+" | "+subject+" | "+body)
 	return nil
 }

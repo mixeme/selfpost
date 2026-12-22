@@ -26,7 +26,8 @@ const (
 type Mailer struct {
 	hostname string
 	// run submits a finished message; a field so tests can read it instead.
-	run func(from, to string, msg []byte) error
+	// It takes the caller's context, so a stop ends a send in progress.
+	run func(ctx context.Context, from, to string, msg []byte) error
 }
 
 // NewMailer returns a mailer for the server named hostname.
@@ -38,12 +39,12 @@ func NewMailer(hostname string) *Mailer {
 func From(hostname string) string { return "postmaster@" + hostname }
 
 // Send submits one message to one recipient.
-func (m *Mailer) Send(to, subject, body string) error {
+func (m *Mailer) Send(ctx context.Context, to, subject, body string) error {
 	id, err := NewMessageID(m.hostname)
 	if err != nil {
 		return err
 	}
-	return m.SendWithID(to, subject, body, id)
+	return m.sendWithID(ctx, to, subject, body, id)
 }
 
 // NewMessageID makes a Message-ID of the server's own name, for a message the
@@ -52,8 +53,15 @@ func NewMessageID(hostname string) (string, error) { return messageID(hostname) 
 
 // SendWithID is Send with the Message-ID given: cleanup logs it with the
 // message's queue id, which is how the panel finds its test message in
-// mail.log (logtail.AwaitMessageID).
+// mail.log (logtail.AwaitMessageID). It runs with a context of its own, the
+// callers being a panel request and its sendmail timeout.
 func (m *Mailer) SendWithID(to, subject, body, id string) error {
+	return m.sendWithID(context.Background(), to, subject, body, id)
+}
+
+// sendWithID is SendWithID under the caller's context: a stop ends the send
+// rather than waiting out sendmailTimeout (review 2026-12-22, RV-M13).
+func (m *Mailer) sendWithID(ctx context.Context, to, subject, body, id string) error {
 	// The address is a panel user's, validated when it was saved. It goes into
 	// a header and onto a command line all the same, so what cannot be part of
 	// an address is refused here as well (security.md).
@@ -77,7 +85,7 @@ func (m *Mailer) SendWithID(to, subject, body, id string) error {
 	b.WriteString("Content-Transfer-Encoding: 8bit\r\n")
 	b.WriteString("\r\n")
 	b.WriteString(strings.ReplaceAll(strings.ReplaceAll(body, "\r\n", "\n"), "\n", "\r\n"))
-	return m.run(from, to, b.Bytes())
+	return m.run(ctx, from, to, b.Bytes())
 }
 
 // oneLine keeps a subject on its line whatever went into it.
@@ -100,9 +108,11 @@ var ErrTimeout = errors.New("sendmail timed out")
 // sendmail submits msg through Postfix's sendmail command. The argument list is
 // fixed apart from the two addresses, which follow "--" so that neither can be
 // read as an option; nothing goes through a shell (security.md). -i keeps a
-// line holding a single dot from ending the message.
-func sendmail(from, to string, msg []byte) error {
-	ctx, cancel := context.WithTimeout(context.Background(), sendmailTimeout)
+// line holding a single dot from ending the message. The caller's context ends
+// the command; sendmailTimeout is the ceiling when the caller has none
+// (review 2026-12-22, RV-M13).
+func sendmail(ctx context.Context, from, to string, msg []byte) error {
+	ctx, cancel := context.WithTimeout(ctx, sendmailTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, sendmailPath, "-i", "-f", from, "--", to)
 	cmd.Stdin = bytes.NewReader(msg)

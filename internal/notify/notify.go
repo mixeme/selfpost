@@ -80,8 +80,11 @@ type Store interface {
 }
 
 // Sender hands one message to the mail system. *Mailer does; tests collect.
+// The context ends a send in progress: the notifier passes the context its
+// Run was given, so a stop does not wait out a sendmail that hangs
+// (review 2026-12-22, RV-M13).
 type Sender interface {
-	Send(to, subject, body string) error
+	Send(ctx context.Context, to, subject, body string) error
 }
 
 // Checks are the readings the notifier acts on, as functions so that tests
@@ -192,11 +195,16 @@ const (
 func (n *Notifier) deliver(to []string, m message) []string {
 	var handed []string
 	for _, addr := range to {
+		if n.ctx.Err() != nil {
+			// A stop ends the round: the rest of the addresses are not mailed
+			// again until the next check, and the stop is not held up.
+			break
+		}
 		if !n.underCeiling() {
 			log.Printf("notify: more than %d messages in an hour; %q to %s is held back", hourlyCeiling, m.subject, addr)
 			continue
 		}
-		if err := n.sender.Send(addr, m.subject, m.body); err != nil {
+		if err := n.sender.Send(n.ctx, addr, m.subject, m.body); err != nil {
 			log.Printf("notify: send %q to %s: %v", m.subject, addr, err)
 			continue
 		}

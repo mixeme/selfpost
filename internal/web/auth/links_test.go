@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"context"
 	"github.com/mixeme/selfpost/internal/store"
 	"net/http"
 	"net/http/httptest"
@@ -19,7 +20,7 @@ type sentMail struct{ to, subject, body string }
 // recordingMailer keeps what would have been sent.
 type recordingMailer struct{ sent chan sentMail }
 
-func (r *recordingMailer) Send(to, subject, body string) error {
+func (r *recordingMailer) Send(_ context.Context, to, subject, body string) error {
 	r.sent <- sentMail{to, subject, body}
 	return nil
 }

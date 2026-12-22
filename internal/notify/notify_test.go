@@ -1,6 +1,7 @@
 package notify
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -22,7 +23,7 @@ type outbox struct {
 	failTo map[string]bool // addresses whose copy fails
 }
 
-func (o *outbox) Send(to, subject, body string) error {
+func (o *outbox) Send(_ context.Context, to, subject, body string) error {
 	if o.fail || o.failTo[to] {
 		return errors.New("sendmail: queue file write error")
 	}
@@ -513,9 +514,9 @@ func TestMailerComposesAndRefuses(t *testing.T) {
 	var from, to string
 	var msg []byte
 	m := NewMailer("mail.example.org")
-	m.run = func(f, t string, b []byte) error { from, to, msg = f, t, b; return nil }
+	m.run = func(_ context.Context, f, t string, b []byte) error { from, to, msg = f, t, b; return nil }
 
-	if err := m.Send("root@example.org", "[SelfPost] example.com:\r\nBcc: x@evil.example", "line one\n.\nline three\n"); err != nil {
+	if err := m.Send(context.Background(), "root@example.org", "[SelfPost] example.com:\r\nBcc: x@evil.example", "line one\n.\nline three\n"); err != nil {
 		t.Fatalf("Send: %v", err)
 	}
 	if from != "postmaster@mail.example.org" || to != "root@example.org" {
@@ -545,7 +546,7 @@ func TestMailerComposesAndRefuses(t *testing.T) {
 	}
 
 	for _, bad := range []string{"", "no-at-sign", "-oQ/tmp@example.org", "a@example.org\nBcc: b@example.org", "a b@example.org", "<a@example.org>"} {
-		if err := m.Send(bad, "s", "b"); err == nil {
+		if err := m.Send(context.Background(), bad, "s", "b"); err == nil {
 			t.Errorf("address %q was accepted", bad)
 		}
 	}

@@ -35,6 +35,15 @@ services:
       args:
         VERSION: 2.16.23
     restart: unless-stopped
+    # Docker's default stop grace is 10 s, and supervisord's own stop wait is
+    # 10 s too (supervisor's default stopwaitsecs), while the panel plans up to
+    # 35 s to finish: 5 s to let its requests answer (net/http Server.Shutdown)
+    # and 30 s for the links it mails after them (Drain). With both defaults a
+    # stop killed the panel mid-mail. The chain is now, outermost first: Docker
+    # waits 45 s, supervisord waits 40 s for the panel, and the panel spends its
+    # 35 s inside that - each layer leaving the next its whole budget plus a
+    # margin of 5 s (review 2026-12-22, RV-M13).
+    stop_grace_period: 45s
     environment:
       SELFPOST_HOSTNAME: "${SELFPOST_HOSTNAME:?set the mail/panel hostname, e.g. mail.example.com}"
       # Path Postfix reads inside the container — matches the certs bind mount

@@ -3,6 +3,7 @@
 package auth
 
 import (
+	"context"
 	"log"
 	"net"
 	"net/http"
@@ -64,6 +65,11 @@ type Module struct {
 	// mailing counts the links being mailed after their answer, so a stop
 	// waits for them (Wait) before the database closes.
 	mailing sync.WaitGroup
+	// mailCtx ends the mail a stop gives up on: cancelled by stopMail at Stop,
+	// after Drain's budget has run out, so a sendmail in progress is killed
+	// rather than left running (review 2026-12-22, RV-M13).
+	mailCtx  context.Context
+	stopMail context.CancelFunc
 	// sweeperStop ends the limiters' ticker goroutines (Stop). The sweepers
 	// are the only goroutines in the tree with no reason of their own to end
 	// — the process's life is theirs — but the stop exists so a test that
@@ -81,11 +87,14 @@ func New(st *store.Store, cfg Config, v *view.Engine, setupTokenPath string) *Mo
 	if idleDays <= 0 {
 		idleDays = 7
 	}
+	mailCtx, cancelMail := context.WithCancel(context.Background())
 	m := &Module{
 		store:            st,
 		cfg:              cfg,
 		view:             v,
 		sessions:         newSessionStore(st, time.Duration(idleDays)*24*time.Hour),
+		mailCtx:          mailCtx,
+		stopMail:         cancelMail,
 		setupLimiter:     newRateLimiter(10, time.Minute),
 		loginLimiter:     newRateLimiter(10, 15*time.Minute),
 		loginAddrLimiter: newRateLimiter(100, 15*time.Minute),
@@ -132,12 +141,20 @@ func New(st *store.Store, cfg Config, v *view.Engine, setupTokenPath string) *Mo
 }
 
 // Stop ends the limiters' sweeper goroutines. The panel runs one module for
-// the process's life and never calls this; it exists so a test that builds
-// many modules ends their tickers with the test instead of accumulating
-// goroutines for the rest of the binary's run (review 2026-11-05, FT10).
-// Safe to call more than once.
+// the process's life and never calls this but at the stop; it exists so a test
+// that builds many modules ends their tickers with the test instead of
+// accumulating goroutines for the rest of the binary's run (review 2026-11-05,
+// FT10). Safe to call more than once.
+//
+// It also cancels the mail a link send is still doing: Drain waits for it first
+// and gives up at its own budget, and this is what makes that give-up real
+// instead of leaving a sendmail running to be killed (review 2026-12-22,
+// RV-M13).
 func (m *Module) Stop() {
-	m.stopSweepers.Do(func() { close(m.sweeperStop) })
+	m.stopSweepers.Do(func() {
+		close(m.sweeperStop)
+		m.stopMail()
+	})
 }
 
 // Bootstrap runs once at startup. If setup is not complete it mints and

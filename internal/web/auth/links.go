@@ -61,9 +61,11 @@ func (m *Module) Wait(ctx context.Context) {
 	}
 }
 
-// Mailer sends the panel's own mail (notify.Mailer).
+// Mailer sends the panel's own mail (notify.Mailer). The context ends a
+// send in progress: the links are mailed after their answer, and a stop
+// must not wait out a sendmail that hangs (review 2026-12-22, RV-M13).
 type Mailer interface {
-	Send(to, subject, body string) error
+	Send(ctx context.Context, to, subject, body string) error
 }
 
 // errNoMail is a link that cannot be sent: no address, no mailer, or no name
@@ -109,7 +111,7 @@ func (m *Module) SendConfirmation(u store.User) error {
 		". Sign in to that account, then open this link to confirm it:\n\n" + m.linkURL("/confirm/", token) +
 		"\n\nIt works once, for 24 hours. A confirmed address can be sent a link to reset the account's password. " +
 		"If you did not expect this message, ignore it: nothing changes.\n"
-	if err := m.mailer.Send(u.Email, "[SelfPost] Confirm your e-mail", body); err != nil {
+	if err := m.mailer.Send(m.mailCtx, u.Email, "[SelfPost] Confirm your e-mail", body); err != nil {
 		return err
 	}
 	logf("panel: user %d: a confirmation link was sent", u.ID)
@@ -204,7 +206,7 @@ func (m *Module) sendReset(username string) {
 		body := "Reset links for the SelfPost account " + u.Username + " at " + m.cfg.Hostname + " have been asked for more than " +
 			strconv.Itoa(resetsPerDay) + " times today. Further requests are ignored for 24 hours, and no more mail of this kind will come before then.\n\n" +
 			"If it was not you, nothing needs doing: the password stays as it is. A global administrator can set a new password on Server > Users at any time.\n"
-		if err := m.mailer.Send(u.Email, "[SelfPost] Reset links paused for a day", body); err != nil {
+		if err := m.mailer.Send(m.mailCtx, u.Email, "[SelfPost] Reset links paused for a day", body); err != nil {
 			logf("panel: user %d: notice not sent: %v", u.ID, err)
 		}
 		return
@@ -230,7 +232,7 @@ func (m *Module) sendReset(username string) {
 	body := "Someone asked to reset the password of the SelfPost account " + u.Username + " at " + m.cfg.Hostname +
 		". Open this link to set a new one:\n\n" + m.linkURL("/login/reset/", token) +
 		"\n\nIt works once, for 30 minutes. If it was not you, ignore this message: the password stays as it is.\n"
-	if err := m.mailer.Send(u.Email, "[SelfPost] Reset your password", body); err != nil {
+	if err := m.mailer.Send(m.mailCtx, u.Email, "[SelfPost] Reset your password", body); err != nil {
 		logf("panel: user %d: reset link not sent: %v", u.ID, err)
 		return
 	}
