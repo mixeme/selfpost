@@ -50,6 +50,12 @@ services:
       # below. Point these at your reverse-proxy's PEM output.
       TLS_CERT_FILE: /etc/selfpost/tls/fullchain.pem
       TLS_KEY_FILE: /etc/selfpost/tls/privkey.pem
+      # How often cert-reload compares the mounted files with Postfix's copy
+      # and Health decides a waiting renewal is late. The panel reads it
+      # (cmd/panel/main.go) and postfix-cert-reload.sh runs on it; without this
+      # line both took the built-in 86400 and an operator's .env value never
+      # reached the container (review 2026-12-22, the low findings).
+      TLS_RELOAD_INTERVAL_SECONDS: "${TLS_RELOAD_INTERVAL_SECONDS:-86400}"
       # Set to true to also publish RFC 6409 submission (587/STARTTLS) alongside
       # the primary 465/smtps listener.
       SUBMISSION_ENABLE: "${SUBMISSION_ENABLE:-false}"
