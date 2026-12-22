@@ -152,6 +152,48 @@ func TestDeleteRateLimitsForDomain(t *testing.T) {
 	}
 }
 
+// Deleting a domain takes its own limit and its applications' in the same
+// transaction as the rows, and deleting an application takes its limit: no
+// orphan limit is left behind (review 2026-12-22, RV-M6).
+func TestDeletingRowsTakesTheirRateLimits(t *testing.T) {
+	st := openTestStore(t)
+	d, _ := st.AddDomain("example.com", "selfpost")
+	a, _ := st.AddApplication(d.ID, "app1", AddressModeWildcard, nil)
+	kept, _ := st.AddDomain("other.example", "selfpost")
+	keptApp, _ := st.AddApplication(kept.ID, "app2", AddressModeWildcard, nil)
+	for _, rl := range []RateLimit{
+		{Scope: RateLimitScopeDomain, RefID: d.ID, MaxMessages: 10, WindowSeconds: 60},
+		{Scope: RateLimitScopeApp, RefID: a.ID, MaxMessages: 3, WindowSeconds: 60},
+		{Scope: RateLimitScopeDomain, RefID: kept.ID, MaxMessages: 1, WindowSeconds: 60},
+		{Scope: RateLimitScopeApp, RefID: keptApp.ID, MaxMessages: 1, WindowSeconds: 60},
+	} {
+		if err := st.SetRateLimit(rl); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if _, err := st.DeleteApplication(a.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, _ := st.GetRateLimit(RateLimitScopeApp, a.ID); ok {
+		t.Error("the application's limit survived its row")
+	}
+	if err := st.DeleteDomain(d.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, _ := st.GetRateLimit(RateLimitScopeDomain, d.ID); ok {
+		t.Error("the domain's limit survived its row")
+	}
+	for _, rl := range []RateLimit{
+		{Scope: RateLimitScopeDomain, RefID: kept.ID},
+		{Scope: RateLimitScopeApp, RefID: keptApp.ID},
+	} {
+		if _, ok, _ := st.GetRateLimit(rl.Scope, rl.RefID); !ok {
+			t.Errorf("another scope's limit %s/%d was deleted", rl.Scope, rl.RefID)
+		}
+	}
+}
+
 func TestRateLimitActive(t *testing.T) {
 	inactive := []RateLimit{
 		{},

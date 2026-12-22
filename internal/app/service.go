@@ -184,11 +184,8 @@ func (s *Service) Delete(id int64) error {
 	if _, err := s.store.DeleteApplication(id); err != nil {
 		return err
 	}
-	// Drop the application's level-2 limit, if any (guide § Rate limiting);
-	// rate_limits has no cascade of its own.
-	if err := s.store.DeleteRateLimit(store.RateLimitScopeApp, id); err != nil {
-		return err
-	}
+	// The application's level-2 limit, if any, went with its row in
+	// DeleteApplication's transaction (RV-M6).
 	return s.Resync()
 }
 

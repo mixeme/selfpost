@@ -147,6 +147,19 @@ func (s *Store) DeleteDomain(id int64) error {
 	if _, err := tx.Exec(`DELETE FROM dmarc_reports WHERE domain = (SELECT name FROM domains WHERE id = ?) COLLATE NOCASE`, id); err != nil {
 		return fmt.Errorf("delete domain: its DMARC reports: %w", err)
 	}
+	// The limits of the domain and of its applications go in the same
+	// transaction, before the applications cascade away: rate_limits has no
+	// cascade (ref_id is a plain integer), and a cleanup that failed after the
+	// rows were gone left limits nobody could reach or remove (review
+	// 2026-12-22, RV-M6).
+	if _, err := tx.Exec(
+		`DELETE FROM rate_limits
+		 WHERE (scope = 'domain' AND ref_id = ?)
+		    OR (scope = 'application' AND ref_id IN (SELECT id FROM applications WHERE domain_id = ?))`,
+		id, id,
+	); err != nil {
+		return fmt.Errorf("delete domain: its rate limits: %w", err)
+	}
 	res, err := tx.Exec("DELETE FROM domains WHERE id = ?", id)
 	if err != nil {
 		return fmt.Errorf("delete domain: %w", err)

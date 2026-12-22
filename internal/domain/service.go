@@ -186,13 +186,11 @@ func (s *Service) Delete(id int64) error {
 	if err := s.apps.PurgeDomainSASL(id); err != nil {
 		return fmt.Errorf("clear SASL accounts for %s: %w", d.Name, err)
 	}
-	// Drop the domain's own level-2 limit and those of its applications while the
-	// application rows still exist (the cleanup query joins them). rate_limits
-	// has no cascade of its own (ref_id is a plain integer, guide § Rate
-	// limiting; architecture.md § Persistence).
-	if err := s.store.DeleteRateLimitsForDomain(id); err != nil {
-		return fmt.Errorf("clear rate limits for %s: %w", d.Name, err)
-	}
+	// DeleteDomain removes the domain's own level-2 limit and those of its
+	// applications in its own transaction, before the application rows
+	// cascade away: rate_limits has no cascade of its own (ref_id is a plain
+	// integer, guide § Rate limiting; architecture.md § Persistence; review
+	// 2026-12-22, RV-M6).
 	if err := s.store.DeleteDomain(id); err != nil {
 		return err
 	}

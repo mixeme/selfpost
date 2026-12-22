@@ -398,13 +398,24 @@ func (s *Store) UpdateApplicationAuthIPs(id int64, restrict bool, ips []string) 
 
 // DeleteApplication removes an application and its addresses (via cascade, see
 // DeleteDomain), returning the deleted application so the caller can drop its
-// sasldb2 entry (product.md). Returns ErrApplicationNotFound if no such row existed.
+// sasldb2 entry (product.md). Its rate limit goes in the same transaction:
+// rate_limits has no cascade, and a cleanup that failed after the row was gone
+// left a limit nobody could reach or remove (review 2026-12-22, RV-M6).
+// Returns ErrApplicationNotFound if no such row existed.
 func (s *Store) DeleteApplication(id int64) (Application, error) {
 	a, err := s.GetApplication(id)
 	if err != nil {
 		return Application{}, err
 	}
-	res, err := s.db.Exec("DELETE FROM applications WHERE id = ?", id)
+	tx, err := s.db.Begin()
+	if err != nil {
+		return Application{}, fmt.Errorf("delete application: begin: %w", err)
+	}
+	defer tx.Rollback() //nolint:errcheck // a no-op after Commit
+	if _, err := tx.Exec(`DELETE FROM rate_limits WHERE scope = 'application' AND ref_id = ?`, id); err != nil {
+		return Application{}, fmt.Errorf("delete application: its rate limit: %w", err)
+	}
+	res, err := tx.Exec("DELETE FROM applications WHERE id = ?", id)
 	if err != nil {
 		return Application{}, fmt.Errorf("delete application: %w", err)
 	}
@@ -414,6 +425,9 @@ func (s *Store) DeleteApplication(id int64) (Application, error) {
 	}
 	if n == 0 {
 		return Application{}, ErrApplicationNotFound
+	}
+	if err := tx.Commit(); err != nil {
+		return Application{}, fmt.Errorf("delete application: commit: %w", err)
 	}
 	return a, nil
 }
