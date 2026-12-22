@@ -49,17 +49,22 @@ func TestIngestRefusesWhatCannotBeAReport(t *testing.T) {
 	zw.Close()
 
 	for _, c := range []struct {
-		name string
-		msg  string
-		want string
+		name  string
+		msg   string
+		limit int64 // 0: the default limit
+		want  string
 	}{
-		{"malformed XML", attach("application/gzip", malformed.Bytes()), "xml"},
-		{"a gzip bomb", attach("application/gzip", bomb.Bytes()), "larger than 8 MiB uncompressed"},
-		{"a zip bomb", attach("application/zip", zipBomb.Bytes()), "larger than 8 MiB uncompressed"},
-		{"a message too large", "From: r@example.net\r\n\r\n" + strings.Repeat("x", MaxMessage), "larger than 10 MiB"},
+		{"malformed XML", attach("application/gzip", malformed.Bytes()), 0, "xml"},
+		{"a gzip bomb", attach("application/gzip", bomb.Bytes()), 0, "larger than 8 MiB uncompressed"},
+		{"a zip bomb", attach("application/zip", zipBomb.Bytes()), 0, "larger than 8 MiB uncompressed"},
+		{"a message too large", "From: r@example.net\r\n\r\n" + strings.Repeat("x", MaxMessage), 0, "larger than 10485760 bytes"},
+		// The limit is the caller's (DMARC_MESSAGE_SIZE_LIMIT), and the
+		// refusal names it: a 200 KiB message is fine by default and refused
+		// at 100 KiB (RV-M10).
+		{"a message over the caller's limit", "From: r@example.net\r\n\r\n" + strings.Repeat("x", 200<<10), 100 << 10, "larger than 102400 bytes"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			err := IngestMessage(st, strings.NewReader(c.msg), "dmarc-reports+example.com@mail.example.com", time.Now().UTC())
+			err := IngestMessageWithLimit(st, strings.NewReader(c.msg), "dmarc-reports+example.com@mail.example.com", time.Now().UTC(), c.limit)
 			if !errors.Is(err, ErrRejected) || !strings.Contains(err.Error(), c.want) {
 				t.Fatalf("err = %v, want a refusal saying %q", err, c.want)
 			}

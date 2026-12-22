@@ -131,6 +131,9 @@ type config struct {
 	// Retention of the inbound journal until Server > Settings says otherwise.
 	inboundSpamLogRetentionDays int
 	dmarcEnabled                bool
+	// dmarcMessageLimit is DMARC_MESSAGE_SIZE_LIMIT: the size Postfix refuses
+	// a report at on port 25, which the ingest refuses at too (RV-M10).
+	dmarcMessageLimit int64
 }
 
 func loadConfig() config {
@@ -213,6 +216,10 @@ func loadConfig() config {
 		inboundSpamLogRetentionDays: envInt("INBOUND_SPAM_LOG_RETENTION_DAYS", store.InboundSpamLogRetentionDaysDefault),
 		// Optional DMARC aggregate ingest on port 25. Off unless exactly "true".
 		dmarcEnabled: os.Getenv("DMARC_REPORTS_ENABLE") == "true",
+		// The same default build/postfix-config.sh applies to port 25
+		// (DMARC_MESSAGE_SIZE_LIMIT, 5 MiB), so the ingest refuses at the size
+		// Postfix refuses (RV-M10).
+		dmarcMessageLimit: int64(envInt("DMARC_MESSAGE_SIZE_LIMIT", 5242880)),
 	}
 }
 

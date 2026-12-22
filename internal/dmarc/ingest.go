@@ -26,10 +26,14 @@ var ErrRejected = errors.New("dmarc report rejected")
 
 func rejected(err error) error { return fmt.Errorf("%w: %w", ErrRejected, err) }
 
-// MaxMessage is the largest report message taken. One is refused, with that
-// reason, rather than cut at the limit and refused as damaged - before
-// 2.5.4 a cut message read as a broken attachment (audit 2026-10-12, stage
-// 4). Postfix hands over no more than its message_size_limit anyway.
+// MaxMessage is the largest report message taken when the caller names no
+// limit of its own. One is refused, with that reason, rather than cut at the
+// limit and refused as damaged - before 2.5.4 a cut message read as a broken
+// attachment (audit 2026-10-12, stage 4). Postfix hands over no more than its
+// message_size_limit anyway, and DMARC_MESSAGE_SIZE_LIMIT is that limit on
+// port 25 (build/postfix-config.sh): IngestMessageWithLimit takes it, so the
+// panel refuses at the size Postfix already refused, not below it in silence
+// (review 2026-12-22, RV-M10).
 const MaxMessage = 10 << 20
 
 // errTooLarge is a read past its limit.
@@ -63,9 +67,21 @@ func readAtMost(r io.Reader, limit int64) ([]byte, error) {
 // panel's alignment figures, and push genuine reports out through the
 // retention cap.
 func IngestMessage(st *store.Store, r io.Reader, recipient string, receivedAt time.Time) error {
-	raw, err := readAtMost(r, MaxMessage)
+	return IngestMessageWithLimit(st, r, recipient, receivedAt, MaxMessage)
+}
+
+// IngestMessageWithLimit is IngestMessage with the message size limit the
+// caller runs with - DMARC_MESSAGE_SIZE_LIMIT, the one Postfix applies on port
+// 25. A larger message is refused with its size in the reason, which the caller
+// logs, rather than quietly read in part (review 2026-12-22, RV-M10). limit of
+// 0 or less means MaxMessage.
+func IngestMessageWithLimit(st *store.Store, r io.Reader, recipient string, receivedAt time.Time, limit int64) error {
+	if limit <= 0 {
+		limit = MaxMessage
+	}
+	raw, err := readAtMost(r, limit)
 	if errors.Is(err, errTooLarge) {
-		return rejected(fmt.Errorf("the message is larger than %d MiB", MaxMessage>>20))
+		return rejected(fmt.Errorf("the message is larger than %d bytes (DMARC_MESSAGE_SIZE_LIMIT)", limit))
 	}
 	if err != nil {
 		return fmt.Errorf("read message: %w", err)
@@ -146,7 +162,17 @@ func extractAggregatePayload(raw []byte) ([]byte, error) {
 	}
 	ct := msg.Header.Get("Content-Type")
 	if ct == "" {
-		return io.ReadAll(io.LimitReader(msg.Body, 8<<20))
+		// readAtMost, not io.LimitReader: a body past the bound is refused
+		// with its reason, never handed on cut (RV-M10). The whole message is
+		// already under the caller's limit, so this only bounds the XML itself.
+		data, err := readAtMost(msg.Body, maxAggregateXML)
+		if errors.Is(err, errTooLarge) {
+			return nil, fmt.Errorf("the report is larger than %d MiB", maxAggregateXML>>20)
+		}
+		if err != nil {
+			return nil, fmt.Errorf("read message body: %w", err)
+		}
+		return data, nil
 	}
 	mediaType, params, err := mime.ParseMediaType(ct)
 	if err != nil {

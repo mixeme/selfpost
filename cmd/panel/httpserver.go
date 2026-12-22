@@ -29,6 +29,9 @@ type mailStack struct {
 	pf             *postfix.Postfix
 	inboundEnabled bool
 	dmarcEnabled   bool
+	// dmarcMessageLimit is DMARC_MESSAGE_SIZE_LIMIT, the size Postfix refuses
+	// on port 25; the ingest refuses at the same size (RV-M10).
+	dmarcMessageLimit int64
 }
 
 func newMailStack(cfg config, st *store.Store) *mailStack {
@@ -44,6 +47,7 @@ func newMailStack(cfg config, st *store.Store) *mailStack {
 		Domains: domains, Apps: apps, Inbound: inb, DMARC: dmarcSvc,
 		Lists: inbound.NewLists(st, cfg.antispamDir),
 		pf:    pf, inboundEnabled: cfg.inboundEnabled, dmarcEnabled: cfg.dmarcEnabled,
+		dmarcMessageLimit: cfg.dmarcMessageLimit,
 	}
 }
 

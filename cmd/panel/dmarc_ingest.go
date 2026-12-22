@@ -25,7 +25,10 @@ func runDMARCIngestMode() error {
 	defer st.Close()
 
 	recipient := ingestRecipient(os.Args[1:])
-	if err := dmarc.IngestMessage(st, os.Stdin, recipient, time.Now().UTC()); err != nil {
+	// The limit Postfix applies on port 25 is the one the ingest reads with:
+	// a message Postfix let through is not dropped here in silence, and one it
+	// refused is refused with its reason (RV-M10).
+	if err := dmarc.IngestMessageWithLimit(st, os.Stdin, recipient, time.Now().UTC(), cfg.dmarcMessageLimit); err != nil {
 		if !errors.Is(err, dmarc.ErrRejected) {
 			return err
 		}
