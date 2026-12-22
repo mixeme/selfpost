@@ -11,6 +11,14 @@ import (
 const (
 	// DMARCReportsMaxKeep is how many parsed reports are kept before pruning.
 	DMARCReportsMaxKeep = 500
+	// DMARCReportsMaxBytes is the payload one domain's reports may hold
+	// together - every text column of the reports and their records - before
+	// the oldest are deleted (pruneDMARCByBytes). 256 MiB is roughly 160 000
+	// realistic reports (1.6 KiB measured), far more than the 90 days of
+	// history a busy domain makes, and about a tenth of one domain's worst
+	// case at the parser's limits (0.82 GiB for 500 reports, measured
+	// 2026-12-22, RV-M11).
+	DMARCReportsMaxBytes = 256 << 20
 	// DMARCReportsMaxAgeDays drops reports older than this window.
 	DMARCReportsMaxAgeDays = 90
 	// DMARCParseFailuresKey counts ingest failures (settings).
@@ -149,11 +157,11 @@ func (s *Store) InsertDMARCReport(rep DMARCReport) (int64, error) {
 	return id, nil
 }
 
-// PruneDMARCReports enforces the age cap for every domain and the count cap
-// for domain. The count is kept per domain on purpose: reports are accepted
-// from anyone who knows a domain's report address, and with one cap for the
-// whole instance a stranger filing reports under one domain would push every
-// other domain's reports out.
+// PruneDMARCReports enforces the age cap for every domain, and for domain the
+// count cap and the byte budget. The caps are kept per domain on purpose:
+// reports are accepted from anyone who knows a domain's report address, and
+// with one cap for the whole instance a stranger filing reports under one
+// domain would push every other domain's reports out.
 func (s *Store) PruneDMARCReports(domain string) error {
 	cutoff := time.Now().UTC().AddDate(0, 0, -DMARCReportsMaxAgeDays).Format(time.RFC3339)
 	if _, err := s.db.Exec(`DELETE FROM dmarc_reports WHERE received_at < ?`, cutoff); err != nil {
@@ -163,16 +171,70 @@ func (s *Store) PruneDMARCReports(domain string) error {
 	if err := s.db.QueryRow(`SELECT COUNT(*) FROM dmarc_reports WHERE domain = ?`, domain).Scan(&count); err != nil {
 		return fmt.Errorf("count dmarc reports: %w", err)
 	}
-	if count <= DMARCReportsMaxKeep {
-		return nil
+	if count > DMARCReportsMaxKeep {
+		excess := count - DMARCReportsMaxKeep
+		if _, err := s.db.Exec(`
+			DELETE FROM dmarc_reports WHERE id IN (
+				SELECT id FROM dmarc_reports WHERE domain = ? ORDER BY received_at ASC LIMIT ?
+			)`, domain, excess); err != nil {
+			return fmt.Errorf("prune dmarc by count: %w", err)
+		}
 	}
-	excess := count - DMARCReportsMaxKeep
-	_, err := s.db.Exec(`
-		DELETE FROM dmarc_reports WHERE id IN (
-			SELECT id FROM dmarc_reports WHERE domain = ? ORDER BY received_at ASC LIMIT ?
-		)`, domain, excess)
+	return s.pruneDMARCByBytes(domain, DMARCReportsMaxBytes)
+}
+
+// pruneDMARCByBytes deletes domain's oldest reports, records and all, while
+// what it keeps is over budget (DMARCReportsMaxBytes in production; the test
+// passes its own, since the real budget on real report sizes is many rows).
+// The count cap alone is no byte budget: measured 2026-12-22 (RV-M11), 500
+// reports at the parser's limits were 0.82 GiB with the field limits, 3.21 GiB
+// before them, and a realistic report is 1.6 KiB - the cap lets a stranger
+// with the report address decide which.
+//
+// The size counted is the payload: every text column of a report and of its
+// records. SQLite's own overhead (row headers, indexes, pages) is not counted,
+// so the file on disk is larger - about a tenth for the records, from the same
+// measurement - and the budget is a bound on what is stored, not a promise of
+// the file's size.
+func (s *Store) pruneDMARCByBytes(domain string, budget int64) error {
+	// One pass over the domain's reports, newest first, with each one's size
+	// (its own text plus its records'): what is kept is the newest prefix
+	// under the budget. Measuring again after every delete instead would be
+	// a whole scan per deleted report - the test of this took a minute.
+	rows, err := s.db.Query(`
+		SELECT p.id,
+			length(p.domain) + length(p.reporter) + length(p.report_id)
+			+ length(p.period_begin) + length(p.period_end) + length(p.received_at)
+			+ length(p.contact_email) + length(p.policy_p) + length(p.policy_sp)
+			+ length(p.policy_adkim) + length(p.policy_aspf) + length(p.recipient)
+			+ COALESCE((SELECT SUM(length(source_ip) + length(disposition)
+				+ length(spf_result) + length(dkim_result) + length(header_from))
+				FROM dmarc_report_records r WHERE r.report_row_id = p.id), 0)
+		FROM dmarc_reports p WHERE p.domain = ? ORDER BY p.received_at DESC, p.id DESC`, domain)
 	if err != nil {
-		return fmt.Errorf("prune dmarc by count: %w", err)
+		return fmt.Errorf("measure dmarc reports: %w", err)
+	}
+	var held int64
+	var over []int64
+	for rows.Next() {
+		var id, size int64
+		if err := rows.Scan(&id, &size); err != nil {
+			rows.Close()
+			return fmt.Errorf("measure dmarc reports: %w", err)
+		}
+		held += size
+		if held > budget {
+			over = append(over, id)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("measure dmarc reports: %w", err)
+	}
+	rows.Close()
+	for _, id := range over {
+		if _, err := s.db.Exec(`DELETE FROM dmarc_reports WHERE id = ?`, id); err != nil {
+			return fmt.Errorf("prune dmarc by bytes: %w", err)
+		}
 	}
 	return nil
 }

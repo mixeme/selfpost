@@ -2,6 +2,8 @@ package store
 
 import (
 	"errors"
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 )
@@ -73,6 +75,63 @@ func TestInsertDMARCReportRefusesAMissingDomain(t *testing.T) {
 		Domain: "gone.example", Reporter: "r", ReportID: "3", PeriodBegin: now, PeriodEnd: now, ReceivedAt: now,
 	}); !errors.Is(err, ErrNoSuchReportDomain) {
 		t.Fatalf("after the domain was deleted: err = %v, want ErrNoSuchReportDomain", err)
+	}
+}
+
+// The count cap is no byte budget: a domain's reports are cut to
+// DMARCReportsMaxBytes from the oldest, records included, and another
+// domain's reports are not touched (review 2026-12-22, RV-M11).
+//
+// It calls pruneDMARCByBytes with a small budget, the same function with the
+// same query: at the real 256 MiB and real report sizes the setup would be
+// millions of rows.
+func TestPruneDMARCReportsKeepsTheByteBudget(t *testing.T) {
+	st := openTestStore(t)
+	now := time.Now().UTC().Truncate(time.Second)
+	for _, d := range []string{"flooded.example", "quiet.example"} {
+		if _, err := st.AddDomain(d, "sel"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	long := strings.Repeat("x", 60)
+	recs := func() []DMARCReportRecord {
+		out := make([]DMARCReportRecord, 100)
+		for i := range out {
+			out[i] = DMARCReportRecord{SourceIP: long, Disposition: long, SPFResult: long, DKIMResult: long, HeaderFrom: long}
+		}
+		return out
+	}()
+	perReport := int64(len(recs) * 5 * len(long))
+	budget := 5 * perReport // five reports fit, exactly
+	written := int(budget/perReport) + 3
+	for i := 0; i < written; i++ {
+		at := now.Add(time.Duration(i) * time.Minute)
+		for _, d := range []string{"flooded.example", "quiet.example"} {
+			if _, err := st.InsertDMARCReport(DMARCReport{
+				Domain: d, Reporter: "r", ReportID: fmt.Sprint(i), PeriodBegin: at, PeriodEnd: at, ReceivedAt: at, Records: recs,
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if err := st.pruneDMARCByBytes("flooded.example", budget); err != nil {
+		t.Fatal(err)
+	}
+	kept, _ := st.ListDMARCReports(DMARCReportScope{Domains: []string{"flooded.example"}}, written+10)
+	// The records alone are perReport a report, so the budget holds at most
+	// budget/perReport of them (the report row's own fields are more), and
+	// something was kept and something was cut.
+	if max := int(budget / perReport); len(kept) < 1 || len(kept) > max || len(kept) == written {
+		t.Errorf("%d reports kept of %d written, want 1..%d", len(kept), written, max)
+	}
+	// The oldest went, the newest stayed: the list is newest first.
+	newest := now.Add(time.Duration(written-1) * time.Minute)
+	if len(kept) > 0 && !kept[0].ReceivedAt.Equal(newest) {
+		t.Errorf("the newest kept is at %v, want the last written, %v", kept[0].ReceivedAt, newest)
+	}
+	// The other domain was not pruned by this call.
+	if other, _ := st.ListDMARCReports(DMARCReportScope{Domains: []string{"quiet.example"}}, written+10); len(other) != written {
+		t.Errorf("another domain has %d reports, want its %d", len(other), written)
 	}
 }
 

@@ -89,20 +89,37 @@ type feedbackXML struct {
 // installation had received one report by 2026-10-15, of one record, which
 // says nothing yet about the largest (assumptions C-M8: keep this ten times
 // above the largest seen).
+//
+// Measured 2026-12-22 (review 2026-12-22, RV-M11) through the store's own
+// schema, WAL folded in: a report of all 5000 records with every field at
+// maxFieldLen costs 6.6 MiB in the file, so the 500-report cap was 3.2 GiB per
+// domain; a realistic report of twenty records costs 1.6 KiB. The field limit
+// is what most of that is, and no real field comes near 255 bytes: see the
+// per-kind limits below.
 const (
 	maxReportRecords = 5000
-	maxFieldLen      = 255
-	maxRecordCount   = 1_000_000_000
+	// maxFieldLen bounds a free-text field (reporter, report id, contact).
+	maxFieldLen = 128
+	// addressFieldLen bounds a field that is an address or a token: a
+	// source_ip, a header_from, a disposition, and the results. RFC 5321 §
+	// 4.1.2 caps an address at 254 bytes, RFC 5322 § 3.4 a msg-id at 250,
+	// RFC 7489 Appendix C names the dispositions and results from short
+	// closed lists; the addresses a real report carries are shorter still.
+	addressFieldLen = 64
+	// policyFieldLen bounds the policy fields: RFC 7489 § 6.3 gives p, sp
+	// and adkim/aspf as one-word values.
+	policyFieldLen = 16
+	maxRecordCount = 1_000_000_000
 )
 
-// field trims a text value of the report and cuts it to maxFieldLen bytes, on
-// a character boundary.
-func field(s string) string {
+// field trims a text value of the report and cuts it to max bytes, on a
+// character boundary.
+func field(s string, max int) string {
 	s = strings.TrimSpace(s)
-	if len(s) <= maxFieldLen {
+	if len(s) <= max {
 		return s
 	}
-	s = s[:maxFieldLen]
+	s = s[:max]
 	for len(s) > 0 && !utf8.ValidString(s) {
 		s = s[:len(s)-1]
 	}
@@ -128,16 +145,16 @@ func ParseAggregate(raw []byte) (ParsedReport, error) {
 	// Cut, not refused: a domain name is at most 253 bytes, so a longer one
 	// names nothing this relay sends for and is turned away as such.
 	out := ParsedReport{
-		Reporter:     field(doc.Metadata.OrgName),
-		ReportID:     field(doc.Metadata.ReportID),
-		ContactEmail: field(doc.Metadata.Email),
+		Reporter:     field(doc.Metadata.OrgName, maxFieldLen),
+		ReportID:     field(doc.Metadata.ReportID, maxFieldLen),
+		ContactEmail: field(doc.Metadata.Email, maxFieldLen),
 		PeriodBegin:  time.Unix(doc.Metadata.DateRange.Begin, 0).UTC(),
 		PeriodEnd:    time.Unix(doc.Metadata.DateRange.End, 0).UTC(),
-		Domain:       strings.ToLower(field(doc.Policy.Domain)),
-		PolicyP:      field(doc.Policy.P),
-		PolicySP:     field(doc.Policy.SP),
-		PolicyADKIM:  field(doc.Policy.ADKIM),
-		PolicyASPF:   field(doc.Policy.ASPF),
+		Domain:       strings.ToLower(field(doc.Policy.Domain, maxFieldLen)),
+		PolicyP:      field(doc.Policy.P, policyFieldLen),
+		PolicySP:     field(doc.Policy.SP, policyFieldLen),
+		PolicyADKIM:  field(doc.Policy.ADKIM, policyFieldLen),
+		PolicyASPF:   field(doc.Policy.ASPF, policyFieldLen),
 	}
 	// RFC 7489 § 6.3: pct is "between 0 and 100, inclusive", 100 when absent.
 	// An explicit 0 is a policy applied to no message, and stays 0; a report
@@ -152,12 +169,12 @@ func ParseAggregate(raw []byte) (ParsedReport, error) {
 	}
 	for _, rec := range doc.Records {
 		row := ParsedRecord{
-			SourceIP:    field(rec.Row.SourceIP),
+			SourceIP:    field(rec.Row.SourceIP, addressFieldLen),
 			Count:       rec.Row.Count,
-			Disposition: field(rec.Row.Policy.Disposition),
-			SPFResult:   field(rec.Row.Policy.SPF),
-			DKIMResult:  field(rec.Row.Policy.DKIM),
-			HeaderFrom:  field(rec.Identifiers.HeaderFrom),
+			Disposition: field(rec.Row.Policy.Disposition, addressFieldLen),
+			SPFResult:   field(rec.Row.Policy.SPF, addressFieldLen),
+			DKIMResult:  field(rec.Row.Policy.DKIM, addressFieldLen),
+			HeaderFrom:  field(rec.Identifiers.HeaderFrom, addressFieldLen),
 		}
 		if row.Count <= 0 {
 			row.Count = 1
@@ -230,7 +247,7 @@ func unzip(raw []byte) ([]byte, error) {
 		}
 		rc, err := f.Open()
 		if err != nil {
-			return nil, fmt.Errorf("dmarc zip open %q: %w", field(f.Name), err)
+			return nil, fmt.Errorf("dmarc zip open %q: %w", field(f.Name, maxFieldLen), err)
 		}
 		data, err := readAtMost(rc, maxAggregateXML)
 		rc.Close()
@@ -238,7 +255,7 @@ func unzip(raw []byte) ([]byte, error) {
 			return nil, fmt.Errorf("dmarc zip: the report is larger than %d MiB uncompressed", maxAggregateXML>>20)
 		}
 		if err != nil {
-			return nil, fmt.Errorf("dmarc zip read %q: %w", field(f.Name), err)
+			return nil, fmt.Errorf("dmarc zip read %q: %w", field(f.Name, maxFieldLen), err)
 		}
 		return data, nil
 	}
