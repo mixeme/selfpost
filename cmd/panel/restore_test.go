@@ -333,7 +333,7 @@ func bootPanel(t *testing.T, deployRoot string) http.Handler {
 		}
 	}
 
-	panel, err := newPanel(cfg, st)
+	panel, err := newPanel(cfg, st, newMailStack(cfg, st))
 	if err != nil {
 		t.Fatalf("build the panel: %v", err)
 	}
@@ -469,7 +469,11 @@ func extractCut(t *testing.T, archive []byte, dir, cut string, cutAt int64) {
 // testResync is the Resync a restore start runs, without reloading daemons
 // the test does not have.
 func testResync(cfg config) func(*store.Store) error {
-	return func(st *store.Store) error { return resyncAfterRestore(cfg, st, true) }
+	return func(st *store.Store) error {
+		ms := newMailStack(cfg, st)
+		ms.skipReloadForTest()
+		return ms.Resync()
+	}
 }
 
 // writeContents writes the record of an archive's files into dataDir, as the

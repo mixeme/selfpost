@@ -31,8 +31,8 @@ const rewriteRetry = 10 * time.Second
 // rewrite that fails is tried again every rewriteRetry until it succeeds;
 // meanwhile what the signer finds no key for it defers, and the panel's
 // pages - Reload configuration among them - stay up.
-func serveSigner(ctx context.Context, cfg config, st *store.Store) error {
-	domains := newMailStack(cfg, st).Domains
+func serveSigner(ctx context.Context, cfg config, st *store.Store, ms *mailStack) error {
+	domains := ms.Domains
 	if err := domains.WriteSelectors(); err != nil {
 		log.Printf("dkim-signer: the selector table: %v - trying again every %s", err, rewriteRetry)
 		go func() {

@@ -419,19 +419,25 @@ func run() error {
 
 	log.Printf("starting selfpost panel %s", buildinfo.Version)
 
-	// One database handle shared by every role. The store serialises writes
-	// (MaxOpenConns(1)), so the HTTP panel, the journal-milter and the tailer
-	// can all use it without stepping on each other under WAL.
+	// One mail stack for the process: every role that writes the mail path's
+	// files takes this one (review 2026-12-22, § Architecture, item 3). openData
+	// calls the callback only on a restore, which is the one start that runs
+	// the rebuilds before any role exists; on every other start the stack is
+	// built here, once.
+	var ms *mailStack
 	st, restored, err := openData(cfg, func(st *store.Store) error {
-		return resyncAfterRestore(cfg, st, false)
+		ms = newMailStack(cfg, st)
+		return ms.Resync()
 	})
 	if err != nil {
 		return err
 	}
 	defer st.Close()
+	if ms == nil {
+		ms = newMailStack(cfg, st)
+	}
 
 	if !restored && cfg.dmarcEnabled {
-		ms := newMailStack(cfg, st)
 		ms.pf.SetReloadHook(func() error { return nil })
 		if err := ms.DMARC.Resync(); err != nil {
 			log.Printf("dmarc maps bootstrap: %v", err)
@@ -483,10 +489,10 @@ func run() error {
 		name string
 		fn   func(context.Context) error
 	}{
-		{"http", func(ctx context.Context) error { return serveHTTP(ctx, cfg, st) }},
+		{"http", func(ctx context.Context) error { return serveHTTP(ctx, cfg, st, ms) }},
 		{"journal-milter", func(ctx context.Context) error { return serveJournal(ctx, cfg, st) }},
 		{"sender-check", func(ctx context.Context) error { return serveSenderCheck(ctx, cfg, st) }},
-		{"dkim-signer", func(ctx context.Context) error { return serveSigner(ctx, cfg, st) }},
+		{"dkim-signer", func(ctx context.Context) error { return serveSigner(ctx, cfg, st, ms) }},
 		{"log-tailer", func(ctx context.Context) error {
 			return logtail.Run(ctx, cfg.mailLog, st, func() int {
 				days, err := st.GetSendLogRetentionDays(cfg.retentionDays)
@@ -501,7 +507,7 @@ func run() error {
 			runAutoRateLimitRecalc(ctx, cfg, st)
 			return nil
 		}},
-		{"notifier", func(ctx context.Context) error { return runNotifier(ctx, cfg, st) }},
+		{"notifier", func(ctx context.Context) error { return runNotifier(ctx, cfg, st, ms) }},
 	}
 
 	if cfg.updates != nil {

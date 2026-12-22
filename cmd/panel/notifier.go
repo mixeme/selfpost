@@ -16,8 +16,7 @@ import (
 // pages read - a domain's published records against the key this server signs
 // with, the certificate file, Postfix's queue - with a DNS checker of its own,
 // so that its hourly look is never a page's cached one.
-func runNotifier(ctx context.Context, cfg config, st *store.Store) error {
-	ms := newMailStack(cfg, st)
+func runNotifier(ctx context.Context, cfg config, st *store.Store, ms *mailStack) error {
 	dns := dnscheck.New(cfg.dnsResolvers)
 
 	n := notify.New(st, notify.Checks{

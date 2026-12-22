@@ -98,22 +98,10 @@ func (m *mailStack) skipReloadForTest() {
 	m.pf.SetReloadHook(func() error { return nil })
 }
 
-// resyncAfterRestore runs one mail-path Resync on the first boot after a
-// backup restore. testNoReload skips the supervisord reload step so restore
-// tests can verify file regeneration without a running mail stack.
-func resyncAfterRestore(cfg config, st *store.Store, testNoReload bool) error {
-	ms := newMailStack(cfg, st)
-	if testNoReload {
-		ms.skipReloadForTest()
-	}
-	return ms.Resync()
-}
-
 // newPanel wires the panel's services over the shared database handle and
 // builds the HTTP application from cfg. It is the composition of the panel as
 // the environment describes it, with nothing bound to a port yet.
-func newPanel(cfg config, st *store.Store) (*web.Server, error) {
-	ms := newMailStack(cfg, st)
+func newPanel(cfg config, st *store.Store, ms *mailStack) (*web.Server, error) {
 	// postfix-config.sh has already run (entrypoint). postconf -h is the
 	// effective config, including a manual override; the panel keeps this
 	// snapshot for the process lifetime (architecture.md). Postfix 3.10.13,
@@ -182,8 +170,8 @@ func newHTTPServer(addr string, h http.Handler) *http.Server {
 // serveHTTP runs the control-panel HTTP server until ctx is cancelled, using
 // the database handle shared by all roles: setup, login and the authenticated
 // panel surface (security.md).
-func serveHTTP(ctx context.Context, cfg config, st *store.Store) error {
-	srvApp, err := newPanel(cfg, st)
+func serveHTTP(ctx context.Context, cfg config, st *store.Store, ms *mailStack) error {
+	srvApp, err := newPanel(cfg, st, ms)
 	if err != nil {
 		return err
 	}
