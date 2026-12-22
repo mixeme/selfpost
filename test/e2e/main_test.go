@@ -25,41 +25,66 @@ var statusCellPattern = regexp.MustCompile(`<span class="tag[^"]*">(queued|sent|
 // TestHostnameGate does not use it — it spins its own disposable container.
 var h *stack
 
+// TestMain brings the stand up once for the whole run and takes it down once,
+// whatever happened in between (review 2026-12-22, RV-M23). Every step that
+// fails goes through one exit path, so the teardown below is never skipped by
+// an os.Exit just above it: the stand stays up after a failed build or a
+// failed `up` otherwise, and the next run fails obscurely against a half-up
+// stack of the same compose project.
 func TestMain(m *testing.M) {
+	code := run(m)
+	os.Exit(code)
+}
+
+// run is TestMain's body with a single return, so the deferred teardown runs
+// on every path - an early failure included.
+func run(m *testing.M) int {
 	s, err := newStack()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "e2e: build stack:", err)
-		os.Exit(1)
+		return 1
 	}
 	h = s
 
+	// From here a stand may exist: the teardown runs even when the step after
+	// the last successful one fails.
+	up := false
+	var code int
+	defer func() {
+		if !up {
+			// A stand that never came up may still have left containers
+			// (compose up creates them in order): down is idempotent and safe
+			// to call, and reclaimData needs a running selfpost.
+			s.down()
+			return
+		}
+		if code != 0 {
+			for _, svc := range []string{"selfpost", "coredns", "sink"} {
+				fmt.Fprintf(os.Stderr, "\n==== logs: %s ====\n%s\n", svc, s.logs(svc))
+			}
+		}
+		// Panel/postfix-owned files under the /data bind mount outlive the
+		// container; reclaim ownership while selfpost is still up so a later
+		// prepareStage RemoveAll (or a local re-run) is not stuck on EACCES.
+		s.reclaimData()
+		s.down()
+	}()
+
 	if err := prepareStage(s); err != nil {
 		fmt.Fprintln(os.Stderr, "e2e: prepare stage:", err)
-		os.Exit(1)
+		return 1
 	}
 	if err := s.build(); err != nil {
 		fmt.Fprintln(os.Stderr, "e2e: build:", err)
-		os.Exit(1)
+		return 1
 	}
 	if err := s.up(); err != nil {
 		fmt.Fprintln(os.Stderr, "e2e: up:", err)
-		s.down()
-		os.Exit(1)
+		return 1
 	}
-
-	code := m.Run()
-
-	if code != 0 {
-		for _, svc := range []string{"selfpost", "coredns", "sink"} {
-			fmt.Fprintf(os.Stderr, "\n==== logs: %s ====\n%s\n", svc, s.logs(svc))
-		}
-	}
-	// Panel/postfix-owned files under the /data bind mount outlive the
-	// container; reclaim ownership while selfpost is still up so a later
-	// prepareStage RemoveAll (or a local re-run) is not stuck on EACCES.
-	s.reclaimData()
-	s.down()
-	os.Exit(code)
+	up = true
+	code = m.Run()
+	return code
 }
 
 // The one administrator of the run.
