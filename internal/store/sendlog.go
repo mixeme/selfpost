@@ -76,6 +76,39 @@ func (s *Store) InsertQueued(e SendLogEntry) error {
 	return nil
 }
 
+// InsertQueuedRecipients records one accepted message as one row per recipient,
+// in one transaction, as InsertInboundSpamMessage does for the inbound journal:
+// the journal milter writes inside Postfix's end-of-message callback on the
+// panel's one connection, and a message to a thousand recipients is one commit,
+// not a thousand (review 2026-12-22, RV-M8). e.To is ignored; the order of
+// rcpts is kept. A nil or empty slice writes nothing, which is what the caller
+// passes for a message with no recipient to record.
+func (s *Store) InsertQueuedRecipients(e SendLogEntry, rcpts []string) error {
+	if len(rcpts) == 0 {
+		return nil
+	}
+	now := time.Now().UTC().Format(time.RFC3339)
+	tx, err := s.db.Begin()
+	if err != nil {
+		return fmt.Errorf("insert send_log: begin: %w", err)
+	}
+	defer tx.Rollback() //nolint:errcheck // a no-op after Commit
+	for _, to := range rcpts {
+		if _, err := tx.Exec(
+			`INSERT INTO send_log
+				(queue_id, domain, app_login, from_addr, to_addr, subject, status, created_at, updated_at, domain_id)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, `+loginDomainID+`)`,
+			e.QueueID, e.Domain, e.AppLogin, e.From, to, e.Subject, StatusQueued, now, now, e.AppLogin,
+		); err != nil {
+			return fmt.Errorf("insert send_log: %w", err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("insert send_log: commit: %w", err)
+	}
+	return nil
+}
+
 // InsertTestMessage records the panel's own test message (Server › Health,
 // test-email) as queued, before it is handed to Postfix: from postmaster@ the
 // hostname, under the hostname as its domain, with no application and no

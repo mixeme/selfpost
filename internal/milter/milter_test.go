@@ -49,6 +49,21 @@ func (f *fakeRecorder) InsertQueued(e store.SendLogEntry) error {
 	return nil
 }
 
+// InsertQueuedRecipients is what record calls: one entry per recipient, as
+// the loop it replaced wrote them, so the tests read the same entries.
+func (f *fakeRecorder) InsertQueuedRecipients(e store.SendLogEntry, rcpts []string) error {
+	if f.fail {
+		return errors.New("boom")
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, to := range rcpts {
+		e.To = to
+		f.entries = append(f.entries, e)
+	}
+	return nil
+}
+
 func (f *fakeRecorder) InsertRejected(e store.SendLogEntry) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()

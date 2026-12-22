@@ -83,6 +83,44 @@ func TestInsertQueuedAndUpdateStatus(t *testing.T) {
 	}
 }
 
+// A message's recipients are one transaction: every row is there with the
+// same fields, or none is, and the order is kept (review 2026-12-22, RV-M8).
+func TestInsertQueuedRecipientsIsOneBatch(t *testing.T) {
+	st := openTestStore(t)
+	d, _ := st.AddDomain("example.com", "selfpost")
+	a, _ := st.AddApplication(d.ID, "app1", AddressModeWildcard, nil)
+	rcpts := []string{"a@example.net", "b@example.net", "c@example.net"}
+	if err := st.InsertQueuedRecipients(SendLogEntry{
+		QueueID: "Q1", Domain: "example.com", AppLogin: "app1", From: "noreply@example.com", Subject: "Hello",
+	}, rcpts); err != nil {
+		t.Fatalf("InsertQueuedRecipients: %v", err)
+	}
+	rows := readSendLog(t, st)
+	if len(rows) != len(rcpts) {
+		t.Fatalf("%d rows, want %d", len(rows), len(rcpts))
+	}
+	for i, r := range rows {
+		if r.To != rcpts[i] || r.QueueID != "Q1" || r.Status != StatusQueued {
+			t.Errorf("row %d = %+v", i, r)
+		}
+	}
+	// The login's domain is still resolved per row.
+	var withDomain int
+	if err := st.db.QueryRow(`SELECT COUNT(*) FROM send_log WHERE domain_id = ?`, a.DomainID).Scan(&withDomain); err != nil {
+		t.Fatalf("count rows by the application's domain: %v", err)
+	}
+	if withDomain != len(rcpts) {
+		t.Errorf("%d rows carry the application's domain, want %d", withDomain, len(rcpts))
+	}
+	// Nothing to write is not an error, and writes nothing.
+	if err := st.InsertQueuedRecipients(SendLogEntry{QueueID: "Q2"}, nil); err != nil {
+		t.Fatalf("an empty batch: %v", err)
+	}
+	if n := len(readSendLog(t, st)); n != len(rcpts) {
+		t.Errorf("an empty batch wrote %d rows", n-len(rcpts))
+	}
+}
+
 func TestUpdateStatusRecipientCaseInsensitive(t *testing.T) {
 	st := openTestStore(t)
 	if err := st.InsertQueued(SendLogEntry{QueueID: "Q1", To: "User@Example.NET"}); err != nil {

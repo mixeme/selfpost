@@ -39,6 +39,7 @@ import (
 // fake.
 type Store interface {
 	InsertQueued(e store.SendLogEntry) error
+	InsertQueuedRecipients(e store.SendLogEntry, rcpts []string) error
 	InsertRejected(e store.SendLogEntry) error
 	RateLimit(scope, ref string) (store.RateLimit, bool, error)
 	CountMessages(scope, ref string, since time.Time) (int64, error)
@@ -243,29 +244,28 @@ func clientAddr(m *milter.Modifier) string {
 	return ip.String()
 }
 
-// record writes one send-log row per recipient. Failures are logged, never
-// propagated: journalling must not affect mail acceptance (architecture.md §
-// Mail path).
+// record writes the send-log rows of one message, one per recipient, in one
+// transaction (InsertQueuedRecipients): this runs inside Postfix's
+// end-of-message callback on the panel's single connection, and a message to
+// many recipients must not be many commits (review 2026-12-22, RV-M8).
+// Failures are logged, never propagated: journalling must not affect mail
+// acceptance (architecture.md § Mail path).
 func (s *session) record(queueID string) {
-	domain := domainOf(s.from)
 	rcpts := s.rcpts
 	if len(rcpts) == 0 {
 		// No recipient seen (unusual) — still record the message so it is
 		// visible in the log rather than silently dropped.
 		rcpts = []string{""}
 	}
-	for _, to := range rcpts {
-		err := s.rec.InsertQueued(store.SendLogEntry{
-			QueueID:  queueID,
-			Domain:   domain,
-			AppLogin: s.login,
-			From:     s.from,
-			To:       to,
-			Subject:  s.subject,
-		})
-		if err != nil {
-			log.Printf("journal-milter: record %s -> %s: %v", queueID, to, err)
-		}
+	err := s.rec.InsertQueuedRecipients(store.SendLogEntry{
+		QueueID:  queueID,
+		Domain:   domainOf(s.from),
+		AppLogin: s.login,
+		From:     s.from,
+		Subject:  s.subject,
+	}, rcpts)
+	if err != nil {
+		log.Printf("journal-milter: record %s -> %d recipient(s): %v", queueID, len(rcpts), err)
 	}
 }
 
