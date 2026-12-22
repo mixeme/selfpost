@@ -90,3 +90,41 @@ jobs:
         run: |
           go vet ./...
           CGO_ENABLED=1 go test -race ./...
+
+      # A fault in a compose fragment or in the Dockerfile used to surface
+      # only on a release tag, which cannot be reissued: the fragment was
+      # never parsed and the image never built until a version was cut
+      # (review 2026-12-22, RV-M17). Both here, on every push and pull
+      # request. The fragments are parsed merged with the base file, as the
+      # operator runs them (each fragment's own header says from where); no
+      # fragment starts a container, so `config` is all that is needed.
+      - name: Validate the compose fragments
+        run: |
+          set -euo pipefail
+          docker compose version
+          for frag in nginx/docker-compose.nginx.yml \
+                      caddy/docker-compose.caddy.yml \
+                      traefik/docker-compose.traefik.yml \
+                      antispam/docker-compose.antispam.yml; do
+            echo "parsing $frag merged with the base file"
+            # The invocation each fragment's header documents: the base file
+            # first, the fragment second, both paths relative to the project's
+            # directory, which the operator's install has. `config` resolves
+            # the merged file, every relative path against the directory of the
+            # first -f (docs.docker.com/compose/how-tos/multiple-compose-files/
+            # merge/), and needs no container to be started.
+            SELFPOST_HOSTNAME=mail.example.org \
+            DMARC_REPORTS_ENABLE=false \
+            INBOUND_RELAY_ENABLE=false \
+              docker compose -f deploy/docker-compose.yml -f "deploy/$frag" config --quiet
+          done
+          # The base file alone, as the plain install runs it: a fault here is
+          # the most common one, and it is the file every install has.
+          SELFPOST_HOSTNAME=mail.example.org \
+            docker compose -f deploy/docker-compose.yml config --quiet
+          echo "every compose file parses"
+
+      # The image: built, not run. A Dockerfile fault is a broken release in
+      # the same way, and this build is cached for the e2e job the tag runs.
+      - name: Build the image
+        run: docker build -f build/Dockerfile -t selfpost:ci-build --build-arg VERSION=ci .
