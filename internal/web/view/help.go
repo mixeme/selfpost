@@ -127,7 +127,7 @@ func NewHelp(m Meta, inbound bool) *Help {
 		})
 	}
 	if m.reachesOutbound() {
-		add("Outbound", outboundTopics, []MenuItem{
+		topics, menu := outboundTopics, []MenuItem{
 			{Label: "DNS records", Icon: "ti-world-check", Href: "#" + HelpDNS},
 			{Label: "Applications", Icon: "ti-apps", Href: "#" + HelpApps},
 			{Label: "Sender check", Icon: "ti-shield-check", Href: "#" + HelpSenderCheck},
@@ -135,7 +135,16 @@ func NewHelp(m Meta, inbound bool) *Help {
 			{Label: "Outbound log", Icon: "ti-list-details", Href: "#" + HelpLog},
 			{Label: "Queue and retries", Icon: "ti-stack-2", Href: "#" + HelpQueue},
 			{Label: "DMARC reports", Icon: "ti-report-analytics", Href: "#" + HelpDMARC},
-		})
+		}
+		// Outbound › Queue is the global role's page (Handlers.HandleMailQueue
+		// asks requireGlobal), so a domain administrator is not shown its
+		// topic either: a link to a page that answers 404 to them is a promise
+		// the panel does not keep (review 2026-12-22, the interface findings;
+		// the Inbound queue below already leaves its topic out the same way).
+		if !m.IsGlobal {
+			topics, menu = withoutTopic(topics, menu, HelpQueue)
+		}
+		add("Outbound", topics, menu)
 	}
 	if inbound && (m.IsGlobal || m.HasInbound) {
 		topics, menu := inboundTopics, []MenuItem{

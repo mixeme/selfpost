@@ -77,14 +77,28 @@ func TestHelpMenuAndTopicsAgree(t *testing.T) {
 
 // The topics about Overview and Health, and about the Server pages, are for the
 // role that sees those pages; a domain administrator is not shown them, nor a
-// link to them.
+// link to them. Outbound › Queue is such a page too: the handler asks for the
+// global role, so its topic is left out here as well (review 2026-12-22, the
+// interface findings).
 func TestHelpLeavesOutWhatADomainAdministratorCannotOpen(t *testing.T) {
 	out := renderSignedIn(t, "help", NewHelp(Meta{User: "ops", HasOutbound: true, HasInbound: true}, true))
-	pageHas(t, "Help", out, `id="dns"`, `id="apps"`, `id="limits"`, `id="log"`, `id="queue"`, `id="dmarc"`,
+	pageHas(t, "Help", out, `id="dns"`, `id="apps"`, `id="limits"`, `id="log"`, `id="dmarc"`,
 		`id="inbound"`, `id="upstream"`, `id="recipients"`, `id="filter"`, `id="account"`,
 		`<h2>Outbound</h2>`, `<h2>Inbound</h2>`, `<h2>Account</h2>`)
 	pageLacks(t, "Help", out, `id="checks"`, `id="certificate"`, `id="rdns"`, `id="backup"`, `id="users"`, `id="settings"`,
-		`<h2>Overview</h2>`, `<h2>Server</h2>`, `href="/server/health"`)
+		`<h2>Overview</h2>`, `<h2>Server</h2>`, `href="/server/health"`,
+		// The Outbound queue is the global role's page.
+		`id="queue"`, `Queue and retries`)
+}
+
+// The global administrator reaches the Outbound queue, so its topic is shown -
+// and only there: a domain administrator is not offered a link to a page that
+// answers 404 to them.
+func TestHelpShowsTheOutboundQueueTopicToTheGlobalRoleOnly(t *testing.T) {
+	global := renderSignedIn(t, "help", NewHelp(admin(), true))
+	pageHas(t, "Help", global, `id="queue"`, `>Queue and retries<`)
+	domain := renderSignedIn(t, "help", NewHelp(Meta{User: "ops", HasOutbound: true}, true))
+	pageLacks(t, "Help", domain, `id="queue"`, `Queue and retries`)
 }
 
 // Help text is data, not markup: a topic is one paragraph of Plain, Rich and
