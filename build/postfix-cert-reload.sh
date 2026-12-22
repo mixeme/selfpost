@@ -132,6 +132,15 @@ refresh() {
 		return
 	fi
 	if cmp -s "$SRC_CERT" "$CERT" && cmp -s "$SRC_KEY" "$KEY"; then
+		# The files match the copy byte for byte, but they may still belong to
+		# two different renewals: a renewer that rewrote one before the other,
+		# with the other already matching. Whatever Postfix serves must be a
+		# pair (review 2026-12-22, RV-M14), so the copy is checked, not the
+		# fact that it is unchanged.
+		if ! same_pair "$CERT" "$KEY"; then
+			echo "cert-reload: the served copy and its key do not belong together; a new copy waits for its other half" >&2
+			return
+		fi
 		return
 	fi
 	copy_pair "renewed certificate" "$INTERVAL" || return

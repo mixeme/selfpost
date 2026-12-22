@@ -13,6 +13,21 @@
 # a fixed literal or a container environment variable.
 set -eu
 
+# tls_pair_belongs says whether a certificate file and a private key file belong
+# together, by comparing the public key each one prints. The same check as
+# postfix-cert-reload.sh's same_pair, and for the same reason: a certificate
+# and a key of two different renewals leave every smtpd with "TLS context
+# initialization failed" (review 2026-12-22, RV-M14). openssl-x509(1) and
+# openssl-pkey(1) print a public key byte for byte alike for RSA-2048, P-256
+# and P-384 keys, and for a P-256 key in SEC1 form; measured in the image
+# 2026-10-15 on OpenSSL 3.0.x, and the code of this check lives beside
+# postfix-cert-reload.sh's same_pair, which spells the measurement out.
+tls_pair_belongs() {
+	cert_pub=$(openssl x509 -noout -pubkey -in "$1" 2>/dev/null) || return 1
+	key_pub=$(openssl pkey -pubout -in "$2" 2>/dev/null) || return 1
+	[ -n "$cert_pub" ] && [ "$cert_pub" = "$key_pub" ]
+}
+
 # Sets one -o option of the smtp/inet (port 25) service by patching its stanza.
 #
 # A master.cf -o value must not contain whitespace: master splits the line on
@@ -103,14 +118,27 @@ TLS_INTERNAL_DIR=/etc/postfix/tls-internal
 TLS_CERT="$TLS_CERT_SRC"
 TLS_KEY="$TLS_KEY_SRC"
 if [ -f "$TLS_CERT_SRC" ] && [ -f "$TLS_KEY_SRC" ]; then
-	mkdir -p "$TLS_INTERNAL_DIR"
-	cp -f "$TLS_CERT_SRC" "$TLS_INTERNAL_DIR/fullchain.pem"
-	cp -f "$TLS_KEY_SRC" "$TLS_INTERNAL_DIR/privkey.pem"
-	chown root:root "$TLS_INTERNAL_DIR/fullchain.pem" "$TLS_INTERNAL_DIR/privkey.pem"
-	chmod 0644 "$TLS_INTERNAL_DIR/fullchain.pem"
-	chmod 0600 "$TLS_INTERNAL_DIR/privkey.pem"
-	TLS_CERT="$TLS_INTERNAL_DIR/fullchain.pem"
-	TLS_KEY="$TLS_INTERNAL_DIR/privkey.pem"
+	# The pair must belong together before Postfix serves it: two files of
+	# the right names but from different renewals start every smtpd with
+	# "TLS context initialization failed", and 465 and 587 answer no STARTTLS
+	# at all (review 2026-12-22, RV-M14). The same comparison as
+	# postfix-cert-reload.sh's same_pair, and the same outcome: the copy is
+	# not made and the log says why. Postfix then keeps the copy it made at an
+	# earlier start, if any; with none, the pair is served as it is, and Health
+	# reports the mismatch.
+	if ! tls_pair_belongs "$TLS_CERT_SRC" "$TLS_KEY_SRC"; then
+		echo "postfix-config: $TLS_CERT_SRC and $TLS_KEY_SRC do not belong together;" \
+			"smtpd_tls_cert_file and smtpd_tls_key_file keep what they were" >&2
+	else
+		mkdir -p "$TLS_INTERNAL_DIR"
+		cp -f "$TLS_CERT_SRC" "$TLS_INTERNAL_DIR/fullchain.pem"
+		cp -f "$TLS_KEY_SRC" "$TLS_INTERNAL_DIR/privkey.pem"
+		chown root:root "$TLS_INTERNAL_DIR/fullchain.pem" "$TLS_INTERNAL_DIR/privkey.pem"
+		chmod 0644 "$TLS_INTERNAL_DIR/fullchain.pem"
+		chmod 0600 "$TLS_INTERNAL_DIR/privkey.pem"
+		TLS_CERT="$TLS_INTERNAL_DIR/fullchain.pem"
+		TLS_KEY="$TLS_INTERNAL_DIR/privkey.pem"
+	fi
 fi
 
 # Level-1 rate limit (native Postfix anvil). Conservative defaults, sensible
