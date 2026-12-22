@@ -34,6 +34,7 @@ and delivery lines stay `queued` for good. The owner chose a row in a
 |---|---|---|
 | `mockup-health-1400.png` | Health, 1400 px window, 2× scale, light theme: the new 04 Log tailer card in the left stack | `62d8ab7e5c34f79a1a623fe2f0f1309732c4b340c5fd30f6a35ed8c42a31530e` |
 | `mockup-health-1280.png` | The same at 1280 px: two columns still side by side, the last width before Bulma folds them | `7895e481eb0968a9e1126b9366e77c9b6d70bcf4f973ab2ac34cc84a1cc75cb2` |
+| `mockup-health-log-tailer-card.png` | The new card alone, cropped from the 1400 frame between Sender check above and Hostname below: the table of periods, the `reading` verdict tag and the body | `2857e6cf2cb35f0d1885e6da36204d98f3e6d91a4c8ee8bb411667072f10d38f` |
 
 Render: headless Edge, the built `panel/health.html` with its four
 stylesheet links rewritten to local `file:///` copies (vendored Bulma 1.0.4,
