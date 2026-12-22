@@ -114,6 +114,13 @@ func healthFixture(refresh bool) *Health {
 		{Period: "Last 30 days", Down: "4 s", Deferred: "0", Messages: "0"},
 		{Period: "Last 12 months", Down: "≈ 41 s", Deferred: "3", Messages: "1"},
 	}, "2026-10-13", "ok")
+	// The mockup's Log tailer card: reading now, a short stretch counted in
+	// the last 30 days (review 2026-12-22, RV-M12).
+	h.WithLogTailer([]TailerRow{
+		{Period: "Today", Blind: "0 s"},
+		{Period: "Last 30 days", Blind: "12 s"},
+		{Period: "Last 12 months", Blind: "12 s"},
+	}, "2026-10-13", "ok", TailerReading{Started: true})
 	h.Machine.End = Verdict("ok")
 	h.MachineRows = []MachineRow{
 		{Resource: "CPU", Gauge: &Gauge{Percent: 12, Text: "12%", Level: LevelOK}, Detail: []string{"2 cores · 2 threads"}},

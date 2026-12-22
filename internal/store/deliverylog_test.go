@@ -59,6 +59,53 @@ func TestAddDeliveryLogDayRefusesAnotherColumn(t *testing.T) {
 	}
 }
 
+// The Log tailer card's periods: the counted blind seconds summed over today,
+// 30 days and a year, with the first day that has any; no stretch yet is
+// three zeros and no first day (review 2026-12-22, RV-M12).
+func TestTailerBlindStats(t *testing.T) {
+	st := openTestStore(t)
+	now := time.Date(2026, 12, 23, 12, 0, 0, 0, time.Local)
+
+	stats, err := st.TailerBlindStats(now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stats.Today.Blind != 0 || stats.Month.Blind != 0 || !stats.Since.IsZero() {
+		t.Fatalf("nothing counted: %+v", stats)
+	}
+
+	for _, c := range []struct {
+		day time.Time
+		d   time.Duration
+	}{
+		{now, 20 * time.Second},                     // today
+		{now.AddDate(0, 0, -10), 40 * time.Second},  // within 30 days, not today
+		{now.AddDate(0, 0, -200), time.Minute},      // within a year, not 30 days
+		{now.AddDate(0, 0, -400), 10 * time.Minute}, // older than a year: not summed
+	} {
+		if err := st.AddTailerBlind(c.day, c.d); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stats, err = st.TailerBlindStats(now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := 20 * time.Second; stats.Today.Blind != want {
+		t.Errorf("today = %v, want %v", stats.Today.Blind, want)
+	}
+	if want := time.Minute; stats.Month.Blind != want {
+		t.Errorf("30 days = %v, want %v", stats.Month.Blind, want)
+	}
+	if want := 2 * time.Minute; stats.Year.Blind != want {
+		t.Errorf("year = %v, want %v", stats.Year.Blind, want)
+	}
+	// The first day counted is the oldest stretch inside the year's window.
+	if want := now.AddDate(0, 0, -200).Format(dayLayout); stats.Since.Format(dayLayout) != want {
+		t.Errorf("first day = %v, want %v", stats.Since.Format(dayLayout), want)
+	}
+}
+
 func TestCountOpenOlderThan(t *testing.T) {
 	st := openTestStore(t)
 	for _, e := range []SendLogEntry{{QueueID: "Q1", To: "a@example.net"}, {QueueID: "Q2", To: "b@example.net"}} {

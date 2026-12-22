@@ -197,6 +197,7 @@ func (f *follower) tick() {
 	ni, err := os.Stat(f.path)
 	if err != nil {
 		f.blind.see(time.Now(), true)
+		report(time.Now(), true, "mail.log is not there: "+err.Error())
 		return // file briefly gone mid-rotation; try again next tick
 	}
 	pos, _ := f.f.Seek(0, io.SeekCurrent)
@@ -226,16 +227,19 @@ func (f *follower) tick() {
 			}
 			log.Printf("log-tailer: reopen %s: %v", f.path, err)
 			f.blind.see(time.Now(), true)
+			report(time.Now(), true, "mail.log could not be reopened: "+err.Error())
 			return
 		}
 		if renamed {
 			f.old = prev
 		}
 		f.blind.see(time.Now(), false)
+		report(time.Now(), false, "")
 		f.tr.adopt(f.f)
 		return
 	}
 	f.blind.see(time.Now(), false)
+	report(time.Now(), false, "")
 	f.tr.record(f.f, f.readOffset(), false)
 }
 

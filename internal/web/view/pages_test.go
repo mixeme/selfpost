@@ -150,7 +150,7 @@ func TestHealthShowsEveryCheckAndBothActions(t *testing.T) {
 		// the two actions: Re-check DNS in the head, Reload configuration under the tables
 		`action="/server/health/recheck"`, `action="/server/health/reload"`,
 		// the anchors the Overview cards lead to
-		`id="machine"`, `id="processes"`, `id="certificate"`, `id="sockets"`, `id="hostname"`, `id="notification-mail"`, `id="configuration"`,
+		`id="machine"`, `id="processes"`, `id="certificate"`, `id="sockets"`, `id="hostname"`, `id="notification-mail"`, `id="configuration"`, `id="log-tailer"`,
 		// the machine card: bars carry their reading in an attribute (the CSP rules out sizing them with a style)
 		`<progress class="progress is-small is-success mb-1" value="12" max="100">`, `value="41"`,
 		`↓ 18.0 KiB/s`, `eth0: 2.1 GiB in, 6.4 GiB out`,
@@ -165,14 +165,14 @@ func TestHealthShowsEveryCheckAndBothActions(t *testing.T) {
 	}
 	// The boxes are numbered by importance and read in rows: the odd ones are
 	// the left stack, the even ones the right.
-	order := []string{`id="processes"`, `id="sender-check"`, `id="hostname"`, `id="machine"`,
+	order := []string{`id="processes"`, `id="sender-check"`, `id="log-tailer"`, `id="hostname"`, `id="machine"`,
 		`id="sockets"`, `id="certificate"`, `id="notification-mail"`, `id="configuration"`}
 	for i := 1; i < len(order); i++ {
 		if !strings.Contains(out, order[i-1]) || strings.Index(out, order[i]) < strings.Index(out, order[i-1]) {
 			t.Errorf("%s does not come after %s", order[i], order[i-1])
 		}
 	}
-	for no, title := range []string{"Processes", "Milter sockets", "Sender check", "TLS certificate",
+	for no, title := range []string{"Processes", "Milter sockets", "Sender check", "Log tailer", "TLS certificate",
 		"Hostname and reverse DNS", "Notification mail", "Machine", "Configuration"} {
 		if want := `<span class="sp-no">0` + strconv.Itoa(no+1) + `</span><h2>` + title + `</h2>`; !strings.Contains(out, want) {
 			t.Errorf("Health is missing %s", want)
@@ -184,6 +184,37 @@ func TestHealthShowsEveryCheckAndBothActions(t *testing.T) {
 	if strings.Contains(out[strings.Index(out, `id="health-stack"`):strings.Index(out, `id="sockets"`)], `action="/server/health/reload"`) {
 		t.Error("the reload control is inside the polled stack")
 	}
+}
+
+// The Log tailer card (review 2026-12-22, RV-M12): the periods, the live state
+// in the line under them, and the verdict in the head. Its rows are the
+// tailer's own history; "not reading now" says where it stopped, because a
+// message page's queued status is what the operator sees meanwhile.
+func TestHealthLogTailerCard(t *testing.T) {
+	out := renderSignedIn(t, "health", healthFixture(false))
+	pageHas(t, "Log tailer", out,
+		`<span class="sp-no">04</span><h2>Log tailer</h2>`,
+		`<th>Period</th><th>Not reading</th>`,
+		`<tr><td>Today</td><td>0 s</td></tr>`,
+		`<tr><td>Last 30 days</td><td>12 s</td></tr>`,
+		`One short gap is a log rotation and is not counted`,
+		`href="/help#log-tailer"`,
+	)
+
+	// Blind long enough to warn: the verdict turns, and the line names the
+	// stop and how long it has lasted.
+	h := healthFixture(false)
+	h.WithLogTailer([]TailerRow{{Period: "Today", Blind: "0 s"}}, "", "warn",
+		TailerReading{Started: true, Blind: true, Reason: "mail.log is not there", For: "6 min 0 s"})
+	out = renderSignedIn(t, "health", h)
+	pageHas(t, "Log tailer", out, `<span class="tag is-warning is-light">warn</span>`,
+		`It is not reading now (mail.log is not there), since 6 min 0 s ago.`)
+
+	// Never started: the card says so instead of claiming a verdict.
+	h = healthFixture(false)
+	h.WithLogTailer([]TailerRow{{Period: "Today", Blind: "0 s"}}, "", "unknown", TailerReading{})
+	out = renderSignedIn(t, "health", h)
+	pageHas(t, "Log tailer", out, `The tailer has not started yet.`)
 }
 
 // The fragment is the polled part of the page and nothing else: the left

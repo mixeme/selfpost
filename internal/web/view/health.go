@@ -32,6 +32,14 @@ type Health struct {
 	SenderRows  []SenderCheckRow
 	SenderNote  Text
 
+	// LogTailer is what the tailer reading Postfix's mail.log has cost: the
+	// time it could not read the file, and whether it reads it now. Its rows
+	// are the same periods as the Sender check's, and TailerNote is the line
+	// under them (review 2026-12-22, RV-M12).
+	LogTailer  Box
+	TailerRows []TailerRow
+	TailerNote Text
+
 	Machine     Box
 	MachineRows []MachineRow
 
@@ -128,6 +136,13 @@ type SenderCheckRow struct {
 	Messages string // messages deferred in the middle
 }
 
+// TailerRow is one period of the Log tailer table: its name and how long the
+// tailer could not read mail.log in it.
+type TailerRow struct {
+	Period string
+	Blind  string
+}
+
 // MachineRow is one line of the Machine table. A row that is a level (CPU,
 // memory) carries a Gauge; one that is a rate (network) carries Usage text; a
 // reading that could not be taken carries neither and shows a dash. Detail is
@@ -208,18 +223,20 @@ func NewHealth(m Meta, flash string) *Health {
 		Sockets:   Box{No: "02", InCards: true, Title: "Milter sockets", ID: "sockets"},
 		SenderCheck: Box{No: "03", InCards: true, Title: "Sender check", ID: "sender-check",
 			Help: topicLink(HelpSenderCheck, "What is checked and what these numbers are for")},
-		Certificate: Box{No: "04", InCards: true, Title: "TLS certificate", ID: "certificate", Help: topicLink(HelpCertificate, "When it warns and what to do")},
-		Hostname:    Box{No: "05", InCards: true, Title: "Hostname and reverse DNS", ID: "hostname", Help: topicLink(HelpRDNS, "Forward and reverse DNS")},
-		NotifyMail: Box{No: "06", InCards: true, Title: "Notification mail", ID: "notification-mail",
+		LogTailer: Box{No: "04", InCards: true, Title: "Log tailer", ID: "log-tailer",
+			Help: topicLink(HelpLogTailer, "What the tailer reads and what it costs when it cannot")},
+		Certificate: Box{No: "05", InCards: true, Title: "TLS certificate", ID: "certificate", Help: topicLink(HelpCertificate, "When it warns and what to do")},
+		Hostname:    Box{No: "06", InCards: true, Title: "Hostname and reverse DNS", ID: "hostname", Help: topicLink(HelpRDNS, "Forward and reverse DNS")},
+		NotifyMail: Box{No: "07", InCards: true, Title: "Notification mail", ID: "notification-mail",
 			Help: topicLink(HelpNotifications, "What the panel sends and what makes it arrive")},
-		Machine: Box{No: "07", InCards: true, Title: "Machine", ID: "machine", Help: topicLink(HelpChecks, "What these readings mean")},
-		Configuration: Box{No: "08", InCards: true, Title: "Configuration", ID: "configuration",
+		Machine: Box{No: "08", InCards: true, Title: "Machine", ID: "machine", Help: topicLink(HelpChecks, "What these readings mean")},
+		Configuration: Box{No: "09", InCards: true, Title: "Configuration", ID: "configuration",
 			End: Plain("Safe to run at any time")},
 		Reload: Action{Label: "Reload configuration", Icon: "ti-reload", Post: "/server/health/reload"},
-		TestMessage: Box{No: "09", InCards: true, Title: "Test message", ID: "test-message",
+		TestMessage: Box{No: "10", InCards: true, Title: "Test message", ID: "test-message",
 			End: Plain("Shows what the receiving server answers"), Help: topicLink(HelpTestMessage, "What the test proves")},
 		TestAction: TestMessageAction,
-		Version:    Box{No: "10", InCards: true, Title: "Version", ID: "version"},
+		Version:    Box{No: "11", InCards: true, Title: "Version", ID: "version"},
 	}
 	if flash != "" {
 		h.Flash = &Flash{Text: Plain(flash)}
@@ -251,8 +268,41 @@ func (h *Health) WithSenderCheck(rows []SenderCheckRow, since, status string) *H
 	return h
 }
 
-// WithVersion fills card 10: its verdict tag, the facts and the line under
-// them.
+// WithLogTailer fills the Log tailer card: its periods, the first day counted
+// ("" before any was), its verdict, and whether the tailer reads mail.log now
+// (live, with reason the last tick's error when it does not).
+func (h *Health) WithLogTailer(rows []TailerRow, since, status string, live TailerReading) *Health {
+	h.LogTailer.End = Verdict(status)
+	h.TailerRows = rows
+	h.TailerNote = Rich("The tailer reads Postfix's ", Code("mail.log"),
+		" and puts each delivery on its message. While it cannot read the file, messages stay queued on their pages and nothing is lost - the lines are read once it can, from where it stopped. One short gap is a log rotation and is not counted; a longer one is, and the card warns once the tailer has stopped reading, for five minutes or more.")
+	if !live.Started {
+		h.TailerNote = append(h.TailerNote, Rich(" The tailer has not started yet.")...)
+	} else if live.Blind {
+		note := " It is not reading now"
+		if live.Reason != "" {
+			note += " (" + live.Reason + ")"
+		}
+		h.TailerNote = append(h.TailerNote, Rich(note+", since "+live.For+" ago.")...)
+	}
+	if since != "" {
+		h.TailerNote = append(h.TailerNote, Rich(" Counted since ", Mono(since), ".")...)
+	}
+	return h
+}
+
+// TailerReading is the tailer's own last report, as the card shows it: whether
+// it has started, whether its last tick could not read the file, the reason
+// when it could not and how long that has lasted, as text.
+type TailerReading struct {
+	Started bool
+	Blind   bool
+	Reason  string
+	For     string
+}
+
+// WithVersion fills the Version card: its verdict tag, the facts and the line
+// under them.
 func (h *Health) WithVersion(verdict Tag, facts []Fact, note Text) *Health {
 	h.Version.End = Text{Inline{Tag: &verdict}}
 	h.VersionFacts, h.VersionNote = facts, note

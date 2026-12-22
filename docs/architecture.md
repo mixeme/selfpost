@@ -66,7 +66,10 @@ rests EXITED after a run.
 **Liveness:** `GET /healthz` (unauthenticated; answered only to a request with no `X-Forwarded-For` from loopback or a private address, else 404) returns 200 when panel - whose
 roles include the DKIM signer - and postfix are RUNNING
 (`internal/health`, `Liveness`); Docker `HEALTHCHECK` uses the same probe (its
-90-second start period covers postfix's STARTING).
+90-second start period covers postfix's STARTING). It is a probe of the
+processes, not of their work: a log tailer that stopped reading `mail.log`
+leaves `/healthz` green, and Server › Health's Log tailer card is what says so
+(review 2026-12-22, RV-M12).
 
 ---
 

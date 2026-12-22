@@ -47,10 +47,13 @@ const (
 	// HelpSenderCheck is what an application may write in From: and what the
 	// strict check costs; Health and a refused message's page link to it.
 	HelpSenderCheck = "sender-check"
-	HelpLimits      = "limits"
-	HelpLog         = "log"
-	HelpQueue       = "queue"
-	HelpDMARC       = "dmarc"
+	// HelpLogTailer is what the tailer reads and what a stretch it cannot read
+	// costs; Health's Log tailer card links to it (review 2026-12-22, RV-M12).
+	HelpLogTailer = "log-tailer"
+	HelpLimits    = "limits"
+	HelpLog       = "log"
+	HelpQueue     = "queue"
+	HelpDMARC     = "dmarc"
 	// Inbound
 	HelpInbound    = "inbound"
 	HelpUpstream   = "upstream"
@@ -117,6 +120,7 @@ func NewHelp(m Meta, inbound bool) *Help {
 	if m.IsGlobal {
 		add("Overview", overviewTopics, []MenuItem{
 			{Label: "Health checks", Icon: "ti-activity-heartbeat", Href: "#" + HelpChecks},
+			{Label: "Log tailer", Icon: "ti-file-text", Href: "#" + HelpLogTailer},
 			{Label: "TLS certificate", Icon: "ti-certificate", Href: "#" + HelpCertificate},
 			{Label: "Test message", Icon: "ti-send", Href: "#" + HelpTestMessage},
 			{Label: "Reverse DNS", Icon: "ti-arrows-exchange", Href: "#" + HelpRDNS},
@@ -177,6 +181,9 @@ var overviewTopics = []HelpTopic{
 			" shows the readings behind them: CPU and memory are the container's own, not the host's spare capacity, and network is a short window, not a daily total. ",
 			Em("Your address"), ", in the Configuration card, is the address the panel sees your browser at: behind a reverse proxy it must be your own, taken from ", Code("X-Forwarded-For"),
 			"; when it is the proxy's, every visitor shares one sign-in limit, and Health warns and names the address to put in ", Code("TRUSTED_PROXY_CIDR"), "."),
+	}},
+	{ID: HelpLogTailer, Title: "Log tailer", Body: []Text{
+		Rich("The tailer is the part of the panel that reads Postfix's ", Code("mail.log"), " and puts each delivery, bounce or deferral on the message it belongs to, so a message's page shows what the receiving server answered instead of staying at ", Em("queued"), ". It reads the file as it grows and remembers where it stopped across a restart. When the file is briefly missing - a log rotation renames it and creates the new one a moment later - nothing is lost and the gap is not counted; the card counts the longer stretches, when the file could not be read at all, and warns once the tailer has stopped reading, for five minutes or more. During such a stretch messages keep their ", Em("queued"), " status, and the lines are read from where it stopped once it can read again: nothing is lost, only late. The numbers are per day of the container's zone and kept for a year; ", Em("today"), " is complete only once the current stretch, if any, has ended."),
 	}},
 	{ID: HelpCertificate, Title: "TLS certificate", Body: []Text{
 		Rich("The certificate Postfix presents on 465 and 587. The reverse proxy or the image mounts it, the panel does not issue it. Postfix serves its own copy of the mounted file and looks for a renewed one once a day by default; until it takes one up, the card shows it as a renewal waiting, and warns once it has waited longer than that check allows - the container log's cert-reload lines say why. It warns 14 days before expiry unless a renewal is already waiting, and fails once expired, or when the file is missing or unreadable — clients that verify certificates then refuse to connect. It also fails when none of its names is the hostname (",

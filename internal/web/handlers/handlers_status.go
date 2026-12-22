@@ -14,6 +14,7 @@ import (
 	"github.com/mixeme/selfpost/internal/dnscheck"
 	"github.com/mixeme/selfpost/internal/health"
 	"github.com/mixeme/selfpost/internal/legal"
+	"github.com/mixeme/selfpost/internal/logtail"
 	"github.com/mixeme/selfpost/internal/notify"
 	"github.com/mixeme/selfpost/internal/store"
 	"github.com/mixeme/selfpost/internal/testmail"
@@ -247,6 +248,13 @@ func (h *Handlers) cardlessChecks() []view.HealthCard {
 		checks = append(checks, view.HealthCard{Name: "Sender check", Href: "/server/health#sender-check",
 			Level: level(status), Value: "mail was deferred in the last day"})
 	}
+	// The Log tailer card's verdict, so a tailer that stopped reading is not
+	// "Nothing needs attention" on Overview while Health says so.
+	if tailer, err := h.store.TailerBlindStats(time.Now()); err == nil {
+		_, _, status, _ := logTailerCard(logtail.Reading(), tailer, false, time.Now())
+		checks = append(checks, view.HealthCard{Name: "Log tailer", Href: "/server/health#log-tailer",
+			Level: level(status), Value: "mail.log was not read"})
+	}
 	mail := h.serverMail(false)
 	checks = append(checks, view.HealthCard{Name: "Notification mail", Href: "/server/health#notification-mail",
 		Level: level(mail.status), Value: "a record is not in place"})
@@ -326,6 +334,43 @@ func senderCheckCard(s store.SenderCheckStats, now time.Time) (rows []view.Sende
 	return rows, since, status
 }
 
+// tailerBlindWarn is how long the tailer may go without reading mail.log
+// before the Log tailer card warns. Five minutes is the review's number
+// (RV-M12) and about the tailer's own schedule: it polls a second at a time
+// and saves its place every five seconds, so nothing short of a real stop
+// keeps it quiet that long - a rotation's gap is a tick, and blindness under
+// blindMin (3 s) is not even counted.
+const tailerBlindWarn = 5 * time.Minute
+
+// logTailerCard is the Log tailer card from the tailer's own report and its
+// counted history: the three periods, the first day counted, the verdict and
+// the live state the line under the table names. The verdict is ok while the
+// tailer reads, warn once it has been blind for tailerBlindWarn; a report that
+// has not come yet, or a store that could not be read, is unknown - not a
+// fault of the tailer.
+func logTailerCard(live logtail.ReadingState, stats store.TailerBlindStats, statsErr bool, now time.Time) (rows []view.TailerRow, since, status string, reading view.TailerReading) {
+	row := func(period string, t store.TailerBlindTotals) view.TailerRow {
+		return view.TailerRow{Period: period, Blind: view.Downtime(t.Blind)}
+	}
+	rows = []view.TailerRow{row("Today", stats.Today), row("Last 30 days", stats.Month), row("Last 12 months", stats.Year)}
+	if !stats.Since.IsZero() {
+		since = stats.Since.Format("2006-01-02")
+	}
+	reading = view.TailerReading{Started: live.Started, Blind: live.Blind, Reason: live.Reason}
+	if live.Started && live.Blind {
+		reading.For = view.Downtime(now.Sub(live.When))
+	}
+	switch {
+	case statsErr || !live.Started:
+		status = string(health.StatusUnknown)
+	case live.Blind && now.Sub(live.When) >= tailerBlindWarn:
+		status = string(health.StatusWarn)
+	default:
+		status = string(health.StatusOK)
+	}
+	return rows, since, status, reading
+}
+
 // healthPage turns one reading of the checks (healthChecks) into the Health
 // page: a table row per resource, process and socket, and the verdict of each
 // box in its head.
@@ -341,6 +386,11 @@ func healthPage(m view.Meta, c healthReadings, flash string) *view.Health {
 	for _, p := range c.Processes {
 		page.ProcessRows = append(page.ProcessRows, processRow(p))
 	}
+
+	// The Log tailer card: its periods and their history, the tailer's own
+	// state, and the verdict both make (logTailerCard).
+	tailerRows, tailerSince, tailerStatus, reading := logTailerCard(c.Tailer, c.TailerStats, c.TailerErr, time.Now())
+	page.WithLogTailer(tailerRows, tailerSince, tailerStatus, reading)
 
 	cert := c.Cert
 	page.Certificate.End = view.Verdict(string(cert.Status))
@@ -616,6 +666,12 @@ type healthReadings struct {
 	PTR          dnscheck.Result
 	// Banner is Postfix's smtpd_banner, expanded: the greeting after "220".
 	Banner string
+	// Tailer is the log tailer's own last report (logtail.Reading) and its
+	// counted history: the two make the Log tailer card (review 2026-12-22,
+	// RV-M12).
+	Tailer      logtail.ReadingState
+	TailerStats store.TailerBlindStats
+	TailerErr   bool
 }
 
 // healthChecks runs every server check once.
@@ -663,6 +719,13 @@ func (h *Handlers) healthChecks() healthReadings {
 	machine := h.machine.Sample()
 	srv := h.dns.Server(h.cfg.Hostname, false)
 
+	// The Log tailer card: the tailer's own report (live, this process) and
+	// the stretches it counted (delivery_log_days). A store that cannot be
+	// read is said on the card, not hidden as zeros (review 2026-12-22,
+	// RV-M12).
+	tailer := logtail.Reading()
+	tailerStats, tailerErr := h.store.TailerBlindStats(time.Now())
+
 	return healthReadings{
 		Processes:     procs,
 		ProcessError:  procErr != nil,
@@ -678,6 +741,9 @@ func (h *Handlers) healthChecks() healthReadings {
 		Hostname:      h.cfg.Hostname,
 		PTR:           srv.PTR,
 		Banner:        h.cfg.SMTPBanner,
+		Tailer:        tailer,
+		TailerStats:   tailerStats,
+		TailerErr:     tailerErr != nil,
 	}
 }
 

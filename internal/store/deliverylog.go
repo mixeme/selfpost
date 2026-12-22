@@ -110,6 +110,68 @@ func (s *Store) DeliveryLogDays() ([]DeliveryLogDay, error) {
 	return out, rows.Err()
 }
 
+// TailerBlindTotals is one period of the Log tailer card: how long the tailer
+// could not read mail.log.
+type TailerBlindTotals struct {
+	Blind time.Duration
+}
+
+// TailerBlindStats is the Log tailer card's history (Health; review 2026-12-22,
+// RV-M12): the stretches the tailer could not read mail.log, summed over the
+// same periods as the Sender check card. AddTailerBlind writes a stretch as it
+// ends and once a minute while it lasts, so today is complete only once the
+// stretch is over - the card says so, and the live state comes from
+// logtail.Reading, not from here.
+type TailerBlindStats struct {
+	Today, Month, Year TailerBlindTotals
+	// Since is the first day counted; zero before anything was.
+	Since time.Time
+}
+
+// TailerBlindStats sums the counted blind stretches over the card's three
+// periods: today, the last 30 days and the last 12 months, the bounds
+// senderCheckStats uses.
+func (s *Store) TailerBlindStats(now time.Time) (TailerBlindStats, error) {
+	now = now.Local()
+	var out TailerBlindStats
+	sum := func(days int) (TailerBlindTotals, error) {
+		var secs int64
+		err := s.db.QueryRow(
+			`SELECT COALESCE(SUM(tailer_blind_seconds), 0)
+			 FROM delivery_log_days WHERE day > ? AND day <= ?`,
+			now.AddDate(0, 0, -days).Format(dayLayout), now.Format(dayLayout),
+		).Scan(&secs)
+		if err != nil {
+			return TailerBlindTotals{}, fmt.Errorf("tailer blind stats: %w", err)
+		}
+		return TailerBlindTotals{Blind: time.Duration(secs) * time.Second}, nil
+	}
+	var err error
+	if out.Today, err = sum(1); err != nil {
+		return out, err
+	}
+	if out.Month, err = sum(30); err != nil {
+		return out, err
+	}
+	if out.Year, err = sum(365); err != nil {
+		return out, err
+	}
+	// The first day counted is the oldest inside the year's window - the
+	// window the sums above cover, since a day older than it is not in any of
+	// them and a card whose "counted since" named it would claim history it
+	// does not show.
+	var oldest string
+	if err := s.db.QueryRow(
+		`SELECT COALESCE(MIN(day), '') FROM delivery_log_days
+		  WHERE tailer_blind_seconds > 0 AND day > ? AND day <= ?`,
+		now.AddDate(0, 0, -365).Format(dayLayout), now.Format(dayLayout),
+	).Scan(&oldest); err != nil {
+		return out, fmt.Errorf("tailer blind stats: %w", err)
+	}
+	out.Since, _ = time.ParseInLocation(dayLayout, oldest, time.Local)
+	return out, nil
+}
+
 // PruneDeliveryLogDays deletes the days older than a year.
 func (s *Store) PruneDeliveryLogDays(now time.Time) error {
 	_, err := s.db.Exec(`DELETE FROM delivery_log_days WHERE day < ?`,
