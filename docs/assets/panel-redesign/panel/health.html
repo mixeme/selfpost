@@ -101,8 +101,21 @@
             <p class="sp-muted">The panel holds each message's <code>From:</code> against the application that sends it. While the panel does not answer, Postfix answers the sending application with a temporary error instead of accepting mail unchecked, and the application tries again later. Time is counted only while Postfix itself was running; ≈ marks a period with a start at which that could not be asked, and its time is at most what is shown. Counted since <span class="sp-mono">2026-10-13</span>.</p>
           </div>
         </div>
-        <div class="box" id="hostname" data-order="5">
-          <div class="sp-box-head"><span class="sp-no">05</span><h2>Hostname and reverse DNS</h2><div class="sp-end"><span class="tag is-success is-light">ok</span></div><a class="sp-help" href="help.html#rdns" title="Forward and reverse DNS"><i class="ti ti-help-circle"></i></a></div>
+        <div class="box" id="log-tailer" data-order="4">
+          <div class="sp-box-head"><span class="sp-no">04</span><h2>Log tailer</h2><div class="sp-end"><span class="tag is-success is-light">reading</span></div><a class="sp-help" href="help.html#log-tailer" title="What the tailer reads and what it costs when it cannot"><i class="ti ti-help-circle"></i></a></div>
+          <div class="table-container"><table class="table is-fullwidth">
+            <thead><tr><th>Period</th><th>Not reading</th></tr></thead>
+            <tbody>
+              <tr><td>Today</td><td>0 s</td></tr>
+              <tr><td>Last 30 days</td><td>12 s</td></tr>
+            </tbody>
+          </table></div>
+          <div class="sp-box-body">
+            <p class="sp-muted">The tailer reads Postfix's <span class="sp-mono">mail.log</span> and puts each delivery on its message. While it cannot read the file, messages stay queued on their pages and nothing is lost - the lines are read once it can, from where it stopped. One short gap is a log rotation and is not counted; a longer one is, and the card warns when the file has not been read for five minutes.</p>
+          </div>
+        </div>
+        <div class="box" id="hostname" data-order="6">
+          <div class="sp-box-head"><span class="sp-no">06</span><h2>Hostname and reverse DNS</h2><div class="sp-end"><span class="tag is-success is-light">ok</span></div><a class="sp-help" href="help.html#rdns" title="Forward and reverse DNS"><i class="ti ti-help-circle"></i></a></div>
           <div class="sp-box-body">
             <dl class="sp-facts">
               <div><dt>Hostname</dt><dd class="sp-mono">mail.example.org</dd></div>
@@ -111,8 +124,8 @@
             </dl>
           </div>
         </div>
-        <div class="box" id="machine" data-order="7">
-          <div class="sp-box-head"><span class="sp-no">07</span><h2>Machine</h2><div class="sp-end"><span class="tag is-success is-light">ok</span></div><a class="sp-help" href="help.html#checks" title="What these readings mean"><i class="ti ti-help-circle"></i></a></div>
+        <div class="box" id="machine" data-order="8">
+          <div class="sp-box-head"><span class="sp-no">08</span><h2>Machine</h2><div class="sp-end"><span class="tag is-success is-light">ok</span></div><a class="sp-help" href="help.html#checks" title="What these readings mean"><i class="ti ti-help-circle"></i></a></div>
           <div class="table-container"><table class="table is-fullwidth">
             <thead><tr><th>Resource</th><th>Usage</th><th>Detail</th></tr></thead>
             <tbody>
@@ -122,8 +135,8 @@
             </tbody>
           </table></div>
         </div>
-        <div class="box" id="version" data-order="10">
-          <div class="sp-box-head"><span class="sp-no">10</span><h2>Version</h2><div class="sp-end"><span class="tag is-warning is-light">update</span></div></div>
+        <div class="box" id="version" data-order="11">
+          <div class="sp-box-head"><span class="sp-no">11</span><h2>Version</h2><div class="sp-end"><span class="tag is-warning is-light">update</span></div></div>
           <div class="sp-box-body">
             <dl class="sp-facts">
               <div><dt>Running</dt><dd class="sp-mono">2.16.11</dd></div>
@@ -149,8 +162,8 @@
             </tbody>
           </table></div>
         </div>
-        <div class="box" id="certificate" data-order="4">
-          <div class="sp-box-head"><span class="sp-no">04</span><h2>TLS certificate</h2><div class="sp-end"><span class="tag is-success is-light">ok</span></div><a class="sp-help" href="help.html#certificate" title="When it warns and what to do"><i class="ti ti-help-circle"></i></a></div>
+        <div class="box" id="certificate" data-order="5">
+          <div class="sp-box-head"><span class="sp-no">05</span><h2>TLS certificate</h2><div class="sp-end"><span class="tag is-success is-light">ok</span></div><a class="sp-help" href="help.html#certificate" title="When it warns and what to do"><i class="ti ti-help-circle"></i></a></div>
           <div class="sp-box-body">
             <dl class="sp-facts">
               <div><dt>Expires</dt><dd class="sp-mono">2026-11-02 09:14</dd></div>
@@ -161,8 +174,8 @@
             <p class="mt-4 sp-muted">Postfix still serves the certificate above. A renewed one is waiting in the mounted file; Postfix takes it up at its next check for a renewal, at most a day after it was mounted.</p>
           </div>
         </div>
-        <div class="box" id="notification-mail" data-order="6">
-          <div class="sp-box-head"><span class="sp-no">06</span><h2>Notification mail</h2><div class="sp-end"><span class="tag is-warning is-light">warn</span></div><a class="sp-help" href="help.html#notifications" title="What the panel sends and what makes it arrive"><i class="ti ti-help-circle"></i></a></div>
+        <div class="box" id="notification-mail" data-order="7">
+          <div class="sp-box-head"><span class="sp-no">07</span><h2>Notification mail</h2><div class="sp-end"><span class="tag is-warning is-light">warn</span></div><a class="sp-help" href="help.html#notifications" title="What the panel sends and what makes it arrive"><i class="ti ti-help-circle"></i></a></div>
           <div class="table-container"><table class="table is-fullwidth">
             <thead><tr><th>Record</th><th>State</th></tr></thead>
             <tbody>
@@ -175,8 +188,8 @@
             <p class="sp-muted">Sent from <span class="sp-mono">postmaster@mail.example.org</span>. What to publish is under <a href="settings.html#notification-mail">Settings</a>.</p>
           </div>
         </div>
-        <div class="box" id="configuration" data-order="8">
-          <div class="sp-box-head"><span class="sp-no">08</span><h2>Configuration</h2><div class="sp-end">Safe to run at any time</div></div>
+        <div class="box" id="configuration" data-order="9">
+          <div class="sp-box-head"><span class="sp-no">09</span><h2>Configuration</h2><div class="sp-end">Safe to run at any time</div></div>
           <div class="sp-box-body">
             <div class="mb-3"><dl class="sp-facts">
               <div><dt>Your address</dt><dd class="sp-mono">198.51.100.7</dd><dd class="sp-muted">From X-Forwarded-For, which the trusted proxy 172.18.0.1 set</dd></div>
@@ -185,8 +198,8 @@
             <form method="post" action="#"><button type="submit" class="button"><i class="ti ti-reload"></i>Reload configuration</button></form>
           </div>
         </div>
-        <div class="box" id="test-message" data-order="9">
-          <div class="sp-box-head"><span class="sp-no">09</span><h2>Test message</h2><div class="sp-end">Shows what the receiving server answers</div><a class="sp-help" href="help.html#test-message" title="What the test proves"><i class="ti ti-help-circle"></i></a></div>
+        <div class="box" id="test-message" data-order="10">
+          <div class="sp-box-head"><span class="sp-no">10</span><h2>Test message</h2><div class="sp-end">Shows what the receiving server answers</div><a class="sp-help" href="help.html#test-message" title="What the test proves"><i class="ti ti-help-circle"></i></a></div>
           <div class="sp-box-body">
             <form class="sp-form" method="post" action="out-message.html">
               <div class="field"><label class="label" for="rcpt">Recipient</label>

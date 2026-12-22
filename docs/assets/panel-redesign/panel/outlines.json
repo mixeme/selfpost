@@ -81,6 +81,7 @@
      "is-6": [
       "box[Processes]:table",
       "box[Sender check]:table+body",
+      "box[Log tailer]:table+body",
       "box[Hostname and reverse DNS]:body",
       "box[Machine]:table",
       "box[Version]:body"
