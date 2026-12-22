@@ -244,12 +244,25 @@ func (c *Checker) ServerMail(q Query, force bool) Mail {
 	return m
 }
 
-// Forget drops a domain's cached result, so the next page view re-checks it.
-// Used when a domain is removed or re-imported.
+// Forget drops a domain's cached results, so the next page view re-checks
+// them. Used when a domain is removed or re-imported.
+//
+// The inbound cache is keyed by name and hostname together (the same domain
+// forwarded to this server by name may be asked about another hostname
+// elsewhere), so it is dropped by prefix: deleting the bare name left every
+// inbound result in place, and a re-imported domain answered from before its
+// deletion (review 2026-12-22, the low findings: dnscheck.Forget does not
+// clear the InboundMX cache). The server's own name's mail check is keyed
+// separately and has no domain to forget; a re-check forces it.
 func (c *Checker) Forget(domainName string) {
+	prefix := domainName + "\x00"
 	c.mu.Lock()
 	delete(c.domains, domainName)
-	delete(c.inbound, domainName)
+	for k := range c.inbound {
+		if strings.HasPrefix(k, prefix) {
+			delete(c.inbound, k)
+		}
+	}
 	c.mu.Unlock()
 }
 

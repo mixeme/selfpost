@@ -11,3 +11,18 @@ bin
 *.exe
 README.md
 Makefile
+
+# Secrets an operator's install keeps beside the compose file (owner's own
+# checkout, or a clone used through SELFPOST_SOURCE): an image build from such
+# a directory must not carry the hostname's .env, the live /data (SQLite,
+# DKIM keys, sasldb2, mail.log), the TLS key under certs/, or a backup
+# archive. None of them belongs in an image; the build reads go.mod,
+# third_party, cmd, internal and build only (review 2026-12-22, the low
+# findings: the .dockerignore had none of them).
+.env
+.env.*
+!.env.example
+data
+certs
+*.spbk
+*.tar.gz

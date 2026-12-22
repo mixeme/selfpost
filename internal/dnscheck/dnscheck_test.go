@@ -413,6 +413,37 @@ func TestForgetDropsTheCachedDomain(t *testing.T) {
 	}
 }
 
+// The inbound cache is keyed by the domain and the hostname together, and
+// Forget dropped only the bare name: a domain re-imported after a deletion
+// answered from before it (review 2026-12-22, the low findings).
+func TestForgetDropsTheCachedInboundMX(t *testing.T) {
+	f := &fakeResolver{mx: map[string][]*net.MX{
+		"lists.example.org": {{Host: "mail.example.org."}},
+	}}
+	c := newTestChecker(f)
+	c.InboundMX("lists.example.org", "mail.example.org", false)
+	before := f.lookups.Load()
+	c.Forget("lists.example.org")
+	c.InboundMX("lists.example.org", "mail.example.org", false)
+	if f.lookups.Load() == before {
+		t.Error("Forget left the inbound MX of the domain cached")
+	}
+
+	// Another domain's inbound result is not touched: the prefix is the whole
+	// name followed by the key's separator.
+	f2 := &fakeResolver{mx: map[string][]*net.MX{
+		"xlists.example.org": {{Host: "mail.example.org."}},
+	}}
+	c2 := newTestChecker(f2)
+	c2.InboundMX("xlists.example.org", "mail.example.org", false)
+	c2.Forget("lists.example.org")
+	after := f2.lookups.Load()
+	c2.InboundMX("xlists.example.org", "mail.example.org", false)
+	if f2.lookups.Load() != after {
+		t.Error("Forget dropped a domain whose name only shares a prefix")
+	}
+}
+
 func TestReportAuth(t *testing.T) {
 	f := &fakeResolver{txt: map[string][]string{"shop.example._report._dmarc.hub.example": {"v=DMARC1;"}}}
 	got := newTestChecker(f).checkReportAuth(context.Background(), "shop.example", "hub.example")
