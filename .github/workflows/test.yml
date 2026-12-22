@@ -25,14 +25,14 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: bash .github/scripts/design-first.sh "$BASE" "$HEAD"
 
-      # check-latest: the runner image caches a Go patch release that can be
-      # behind the newest, and the vulnerability check below is about this
-      # Go's standard library (GO-2026-6809, fixed in 1.26.10, went red here
-      # on a cached 1.26.9 the day it came out).
+      # Pinned to the patch, not "1.27": the vulnerability check below is about
+      # this Go's standard library, and a floating tag silently ran whatever
+      # the runner had (review 2026-12-22, RV-M19: go1.27.0 carried twenty
+      # standard-library advisories, fixed by 1.27.5). Raise this together
+      # with build/Dockerfile's base tag.
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
-          go-version: "1.27"
-          check-latest: true
+          go-version: "1.27.5"
           cache: true
           cache-dependency-path: |
             go.sum

@@ -129,7 +129,7 @@ commit rule but **no** version cut until the next product stage ships.
 | **SQLite** | `modernc.org/sqlite` (pure Go, no cgo) |
 | **Build** | [Makefile](../Makefile): primary targets `vet`, `test`, `build`, `e2e` (also `all`, `clean`) |
 | **Container** | Docker + Compose v2 on the dev host and in CI |
-| **Image (build stage)** | `golang:1.27-trixie` — [build/Dockerfile](../build/Dockerfile). The tag floats to the newest 1.27 patch release, and most standard-library security fixes (`net/http`, `html/template`, …) arrive only that way: rebuild the image after each Go patch release, no edit needed. Dependencies are raised by hand (`go get …@latest`, `go mod tidy`), at least at each audit |
+| **Image (build stage)** | `golang:1.27.5-trixie` — [build/Dockerfile](../build/Dockerfile). The **patch is pinned**, together with `go-version` in [.github/workflows/](../.github/workflows/): a standard-library advisory fixed in a later patch (`net/http`, `html/template`, …) fails the vulnerability step instead of disappearing under a floating tag, so raising it is a commit (security audit 2026-10-17, I4; review 2026-12-22, RV-M19). Dependencies are raised by hand (`go get …@latest`, `go mod tidy`), at least at each audit |
 | **Image (runtime)** | `debian:trixie-slim` (bookworm until `2.7.0`) + Postfix, supervisord, SASL, logrotate (OpenDKIM until `2.8.0`; the panel signs since) |
 | **CI** | GitHub Actions — [.github/workflows/](../.github/workflows/) |
 | **Image registry** | `ghcr.io/mixeme/selfpost` |

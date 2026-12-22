@@ -85,9 +85,8 @@ jobs:
 
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
-          go-version: "1.27"
-          # The newest patch, not the runner image's cached one (test.yml).
-          check-latest: true
+          # The same patch as build/Dockerfile's base (test.yml, RV-M19).
+          go-version: "1.27.5"
           cache-dependency-path: test/e2e/go.sum
 
       - name: e2e (gates publishing — see docs/development.md)
@@ -120,10 +119,11 @@ jobs:
             fi
           done
 
-      # The binaries about to be pushed, as built in the image - with the Go
-      # of golang:1.27-trixie, which may lag the runner's: a standard-library
+      # The binaries about to be pushed, as built in the image, with the Go
+      # of build/Dockerfile's base (pinned patch): a standard-library
       # advisory fixed in a later patch fails the release until the base tag
-      # moves, which is the point (security audit 2026-10-17, I4).
+      # is raised, which is the point (security audit 2026-10-17, I4;
+      # review 2026-12-22, RV-M19).
       - name: Vulnerabilities in the image's binaries
         run: |
           set -euo pipefail

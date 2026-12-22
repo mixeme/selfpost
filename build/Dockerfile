@@ -6,7 +6,11 @@
 #     docker build -f build/Dockerfile -t selfpost:dev --build-arg VERSION=dev .
 
 # ---- build stage -------------------------------------------------------------
-FROM golang:1.27-trixie AS build
+# The patch is pinned, not the floating 1.27: a standard-library advisory
+# fixed in a later patch must fail the build on purpose, not vanish with the
+# tag (security audit 2026-10-17, I4; review 2026-12-22, RV-M19). Raise it
+# together with the go-version in .github/workflows.
+FROM golang:1.27.5-trixie AS build
 
 WORKDIR /src
 
