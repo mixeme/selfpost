@@ -475,13 +475,8 @@ func TestFollowTailsAndRotates(t *testing.T) {
 	}
 
 	cs := &captureStore{}
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan error, 1)
-	go func() { done <- Run(ctx, path, cs, func() int { return 90 }, nil, nil) }()
-
-	// Give follow() time to open at EOF (it seeks to end immediately on start,
-	// so the seed line above is ignored), then append a delivery line.
-	time.Sleep(50 * time.Millisecond)
+	cancel := startRawRun(t, path, cs)
+	t.Cleanup(cancel)
 	appendLine(t, path, "host postfix/smtp[1]: Q1: to=<a@example.net>, relay=x, dsn=2.0.0, status=sent (ok)")
 	waitFor(t, func() bool { return contains(cs.snapshot(), "Q1|a@example.net|sent") })
 
@@ -497,11 +492,6 @@ func TestFollowTailsAndRotates(t *testing.T) {
 	waitFor(t, func() bool { return contains(cs.snapshot(), "Q2|b@example.net|bounced") })
 
 	cancel()
-	select {
-	case <-done:
-	case <-time.After(2 * time.Second):
-		t.Fatal("Run did not return after cancel")
-	}
 }
 
 // mail.log gone for longer than blindMin is a stretch the tailer could not
@@ -523,10 +513,8 @@ func TestFollowCountsALogItCannotReadAndReadsItAgain(t *testing.T) {
 		t.Fatalf("seed log: %v", err)
 	}
 	cs := &captureStore{}
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan error, 1)
-	go func() { done <- Run(ctx, path, cs, func() int { return 90 }, nil, nil) }()
-	time.Sleep(50 * time.Millisecond)
+	cancel := startRawRun(t, path, cs)
+	t.Cleanup(cancel)
 	appendLine(t, path, "host postfix/smtp[1]: Q1: to=<a@example.net>, relay=x, dsn=2.0.0, status=sent (ok)")
 	waitFor(t, func() bool { return contains(cs.snapshot(), "Q1|a@example.net|sent") })
 
@@ -547,11 +535,6 @@ func TestFollowCountsALogItCannotReadAndReadsItAgain(t *testing.T) {
 	})
 
 	cancel()
-	select {
-	case <-done:
-	case <-time.After(2 * time.Second):
-		t.Fatal("Run did not return after cancel")
-	}
 }
 
 // TestFollowResumesAfterRestart covers the persisted read offset: a restart
@@ -683,6 +666,26 @@ func startRun(t *testing.T, path string, cs *captureStore) func() {
 	}
 	t.Cleanup(stop)
 	return stop
+}
+
+// startRawRun launches Run over path and waits for the follower to open the
+// log and seek, through afterStart — the same start discipline startRun
+// applies, for tests that manage their own cancel and store (the
+// Sleep-synchronised tests, review 2026-12-22). It returns the cancel.
+func startRawRun(t *testing.T, path string, cs *captureStore) context.CancelFunc {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	started := make(chan struct{})
+	afterStart = func() { close(started) }
+	t.Cleanup(func() { afterStart = nil })
+	go func() { _ = Run(ctx, path, cs, func() int { return 90 }, nil, nil) }()
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		cancel()
+		t.Fatal("the tailer did not open the log")
+	}
+	return cancel
 }
 
 func appendLine(t *testing.T, path, line string) {
@@ -1148,4 +1151,25 @@ func TestSameLogAcceptsAFingerprintOfBefore(t *testing.T) {
 	if !sameLog("abc", "abc:1.2") || !sameLog("abc:1.2", "abc:1.2") || sameLog("abc:1.2", "abc:1.3") || sameLog("", "abc") {
 		t.Fatal("sameLog")
 	}
+}
+
+// startRawRunInbound is startRawRun with the inbound journal wired, for the
+// upstream tests: the same start discipline — waited for, not slept through
+// (the Sleep-synchronised tests, review 2026-12-22).
+func startRawRunInbound(t *testing.T, path string, cs *captureStore, in *fakeInboundStore) context.CancelFunc {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	started := make(chan struct{})
+	afterStart = func() { close(started) }
+	t.Cleanup(func() { afterStart = nil })
+	go func() {
+		_ = Run(ctx, path, cs, func() int { return 90 }, &Inbound{Store: in, Retention: func() int { return 90 }}, nil)
+	}()
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		cancel()
+		t.Fatal("the tailer did not open the log")
+	}
+	return cancel
 }

@@ -47,9 +47,20 @@ func TestRunGivesTheTestMessageItsQueueID(t *testing.T) {
 	}
 	cs := &captureStore{}
 	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	started := make(chan struct{})
+	afterStart = func() { close(started) }
+	t.Cleanup(func() { afterStart = nil })
 	done := make(chan error, 1)
 	go func() { done <- Run(ctx, path, cs, func() int { return 90 }, nil, nil) }()
-	time.Sleep(50 * time.Millisecond)
+	// The tailer's start is waited for, not slept through: AwaitMessageID
+	// before the open would race the initial seek (review 2026-12-22, the
+	// Sleep-synchronised tests).
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the tailer did not open the log")
+	}
 	AwaitMessageID("<t1@mail.example.org>", 7)
 	appendLine(t, path, "Oct 17 09:00:00 host postfix/cleanup[3]: Q7long: message-id=<t1@mail.example.org>")
 	waitFor(t, func() bool { return contains(cs.snapshot(), "7|Q7long|queue-id") })

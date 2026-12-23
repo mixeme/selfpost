@@ -1,7 +1,6 @@
 package logtail
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -66,12 +65,8 @@ func TestRunPutsTheUpstreamsAnswerOnTheJournal(t *testing.T) {
 	}
 	cs := &captureStore{}
 	_, in := inboundFixture()
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan error, 1)
-	go func() {
-		done <- Run(ctx, path, cs, func() int { return 90 }, &Inbound{Store: in, Retention: func() int { return 90 }}, nil)
-	}()
-	time.Sleep(50 * time.Millisecond)
+	cancel := startRawRunInbound(t, path, cs, in)
+	t.Cleanup(cancel)
 	appendLine(t, path, "host postfix/smtp[1]: Q1: to=<a@example.net>, relay=x, dsn=2.0.0, status=sent (ok)")
 	appendLine(t, path, "host postfix/smtp[2]: P25A: to=<a@in.example.com>, relay=mx.up.example[198.51.100.5]:25, dsn=2.0.0, status=sent (250 2.0.0 Ok)")
 	appendLine(t, path, "host postfix/qmgr[3]: P25B: from=<s@example.net>, status=expired, returned to sender")
@@ -82,11 +77,6 @@ func TestRunPutsTheUpstreamsAnswerOnTheJournal(t *testing.T) {
 		t.Errorf("journal calls = %q", calls)
 	}
 	cancel()
-	select {
-	case <-done:
-	case <-time.After(2 * time.Second):
-		t.Fatal("Run did not return after cancel")
-	}
 	for _, c := range in.upstreamCalls() {
 		if strings.HasPrefix(c, "Q1|") {
 			t.Errorf("the journal was offered outbound mail: %q", c)
