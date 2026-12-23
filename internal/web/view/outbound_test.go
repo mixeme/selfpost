@@ -96,13 +96,15 @@ func TestOutDomainRecordsSayWhatDNSHolds(t *testing.T) {
 	out := renderSignedIn(t, "out-domain", outDomainFixture())
 	pageHas(t, "Domain", out,
 		`<h3>DKIM</h3>`, `<span class="tag is-success is-light">published</span>`, `selector <code>sp2026</code>`,
-		`sp2026._domainkey.example.org`, `<textarea class="textarea" rows="3" readonly>`,
+		`sp2026._domainkey.example.org`, `<textarea class="textarea" rows="3" readonly aria-label="Value to publish">`,
 		`<h3>SPF</h3>`, `<span class="tag is-danger is-light">mismatch</span>`, `v=spf1 a:mail.example.org ~all`,
 		`In DNS now`, `v=spf1 include:_spf.google.com ~all`, `Shallow check: <code>include:</code> is not followed.`,
 		`<h3>DMARC</h3>`, `Report address: <a href="/outbound/domains/1/settings">example.org@dmarc.mail.example.org</a>`,
 		`<code>p=none</code> does not affect delivery.`, `<a href="/outbound/dmarc/domains/1">reports</a>`,
 	)
-	if got := strings.Count(out, `In DNS now`); got != 1 {
+	// The field's heading, not every mention of the words: the read-only input
+	// names itself the same way for a screen reader.
+	if got := strings.Count(out, `<label class="label">In DNS now</label>`); got != 1 {
 		t.Errorf("%d records show what DNS holds, want the mismatching one alone", got)
 	}
 	if got := strings.Count(out, `data-copy`); got != 6 {
@@ -408,7 +410,7 @@ func TestOutAppCreatedShowsLoginAndPasswordOnce(t *testing.T) {
 	pageHas(t, "New password", out,
 		`<h1 class="title is-3">New password for <span class="sp-mono">prod-server</span></h1>`,
 		`<div class="box sp-credential">`, `<h2>Shown once</h2>`, `Not stored — copy it now`, `ti-eye`,
-		`<input class="input" readonly value="prod-server">`, `<input class="input" readonly value="kT7v-Qm2x-Lp9d-Ue4s-Hn6b-Rz3w" data-secret>`,
+		`<input class="input" readonly value="prod-server" aria-label="Login">`, `<input class="input" readonly value="kT7v-Qm2x-Lp9d-Ue4s-Hn6b-Rz3w" aria-label="Password" data-secret>`,
 		`The previous password stopped working when this one was generated.`,
 		`href="/outbound/domains/1">Done — back to example.org</a>`,
 		`<h2>Connect with</h2>`, `mail.example.org`, `465 SSL/TLS · 587 STARTTLS`, `*@example.org`,

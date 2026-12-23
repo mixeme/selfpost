@@ -274,9 +274,9 @@ func TestDNSRecordShowsInDNSNowOnlyOnAMismatch(t *testing.T) {
 	}))
 	mustContain(t, ok,
 		`<details class="sp-record"><summary class="sp-record-head"><h3>DKIM</h3><span class="tag is-success is-light">published</span><small>selector</small><span class="sp-record-toggle"><i class="ti ti-eye"></i><span>Show values</span><span>Hide values</span></span></summary>`,
-		`<div class="sp-row">`, `<input class="input" readonly value="sp2026._domainkey.example.org">`,
-		`<label class="label">Type</label><div class="control"><input class="input" readonly value="TXT">`,
-		`<textarea class="textarea" rows="3" readonly>v=DKIM1; p=AAA</textarea>`)
+		`<div class="sp-row">`, `<input class="input" readonly value="sp2026._domainkey.example.org" aria-label="Host / name">`,
+		`<label class="label">Type</label><div class="control"><input class="input" readonly value="TXT" aria-label="Type">`,
+		`<textarea class="textarea" rows="3" readonly aria-label="Value to publish">v=DKIM1; p=AAA</textarea>`)
 	mustNotContain(t, ok, "In DNS now", "is-danger")
 
 	bad := squash(partial(t, "dns_record", Record{
@@ -284,9 +284,9 @@ func TestDNSRecordShowsInDNSNowOnlyOnAMismatch(t *testing.T) {
 		InDNS: "v=spf1 include:_spf.google.com ~all", Problem: Rich("Add ", Code("a:mail.example.org"), " before ~all."),
 	}))
 	mustContain(t, bad, `<label class="label">In DNS now</label>`,
-		`<input class="input is-danger" readonly value="v=spf1 include:_spf.google.com ~all">`,
+		`<input class="input is-danger" readonly value="v=spf1 include:_spf.google.com ~all" aria-label="In DNS now">`,
 		`<p class="help is-danger">Add <code>a:mail.example.org</code> before ~all.</p>`,
-		`<input class="input" readonly value="v=spf1 a:mail.example.org ~all">`)
+		`<input class="input" readonly value="v=spf1 a:mail.example.org ~all" aria-label="Value to publish">`)
 }
 
 // Only a record DNS holds as shown is folded; one that needs work stays open
@@ -315,11 +315,11 @@ func TestCopyFieldSingleLineAndMultiLine(t *testing.T) {
 	one := squash(partial(t, "copy_field", CopyField{Label: "Login", Value: "prod-server", Help: Plain("Keep it.")}))
 	mustContain(t, one,
 		`<label class="label">Login</label>`,
-		`<div class="field has-addons"><div class="control is-expanded"><input class="input" readonly value="prod-server"></div>`,
+		`<div class="field has-addons"><div class="control is-expanded"><input class="input" readonly value="prod-server" aria-label="Login"></div>`,
 		`<button type="button" class="button" data-copy><i class="ti ti-copy"></i>Copy</button>`,
 		`<p class="help">Keep it.</p>`)
 	many := squash(partial(t, "copy_field", CopyField{Label: "Key", Value: "line <1>\nline 2", Rows: 2}))
-	mustContain(t, many, `<textarea class="textarea" rows="2" readonly>line &lt;1&gt;`, "data-copy")
+	mustContain(t, many, `<textarea class="textarea" rows="2" readonly aria-label="Key">line &lt;1&gt;`, "data-copy")
 	mustNotContain(t, many, "<input", `class="help"`)
 }
 

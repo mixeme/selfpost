@@ -318,7 +318,7 @@ func TestPasswordIsShownOnceAndNeverCached(t *testing.T) {
 		t.Fatalf("create = %d, Cache-Control %q", rec.Code, rec.Header().Get("Cache-Control"))
 	}
 	password := s.sasl["prod-server"]
-	has(t, "created", rec.Body.String(), `<h2>Shown once</h2>`, `value="`+password+`" data-secret>`, `value="prod-server">`,
+	has(t, "created", rec.Body.String(), `<h2>Shown once</h2>`, `value="`+password+`" aria-label="Password" data-secret>`, `value="prod-server" aria-label="Login">`,
 		`If this one is lost, generate another from the application&#39;s page.`, `alerts@example.org`, `465 SSL/TLS · 587 STARTTLS`,
 		`href="/outbound/domains/1">Done — back to example.org</a>`)
 	lacks(t, "created", rec.Body.String(), `stopped working`)
