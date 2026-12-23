@@ -455,7 +455,8 @@ func reconcile(st StatusStore, cutoff time.Time, path string) {
 // file for the whole set of rows, not a read per row (review 2026-11-05, FT3):
 // the sweep closes its rows in a batch after an outage, and the per-row reads
 // cost up to queueScanBytes of each file per row — with the ~30k messages
-// audit-2026-10-12 H3 measured, minutes of scanning, every five minutes.
+// audit-2026-10-12 H3 (registry in docs/findings.md) measured, minutes
+// of scanning, every five minutes.
 // The batch the sweep holds is small enough to index in full: rows carry
 // QueueID and To, and a delivery line is matched on both (the recipient
 // without regard to case, as parseDelivery's callers do), an expiry line on

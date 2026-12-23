@@ -148,7 +148,7 @@ func originAllowed(r *http.Request) bool {
 	// headers only for a potentially trustworthy URL. Fetch Standard § 3.2: a
 	// request that is neither GET nor HEAD carries Origin, and under this
 	// panel's Referrer-Policy, same-origin, it is the page's own origin for a
-	// form of the panel (§ 3.2; assumptions-2026-10-14, D-B3).
+	// form of the panel (§ 3.2; D-B3 of the 2026-10-14 register, registry in docs/findings.md).
 	// Compare hosts, not full origins: the panel speaks plain HTTP behind the
 	// proxy and does not know its own external scheme, while Origin will say
 	// https.

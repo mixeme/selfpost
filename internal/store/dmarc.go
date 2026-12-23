@@ -253,7 +253,7 @@ func (s *Store) CountDMARCReports(domain string) (int, error) {
 // statement: the counter is read and written as a whole by the ingest worker
 // and by the panel's own reading of it, and the read-then-write pair this used
 // to be lost an increment whenever the two overlapped (review 2026-12-22, the
-// low findings; L22 of audit-2026-10-12).
+// low findings; L22 of the 2026-10-12 audit (registry in docs/findings.md).
 //
 // CAST(NULLIF(value, ”) AS INTEGER) keeps a non-numeric or empty value from
 // failing the upsert: it counts as 0 and the row becomes 1, which is what the

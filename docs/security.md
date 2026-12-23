@@ -65,7 +65,7 @@ was over-signed (now the shown headers too) - all fixed. `Sender:`, which
 the review found neither held nor signed (F1), is now both: signed, and held
 to the login like `From:` (the owner's decision, 2026-10-16). What the header
 cap leaves is under Accepted risks. The 2026-10-17 security audit
-([security-audit-2026-10-17.md](security-audit-2026-10-17.md); four zone
+(findings in [docs/findings.md](findings.md); four zone
 readers, the live server, probes from outside) found no Critical. Its High,
 A2: a stolen `global` session could set its own password on the user form
 and so pass the backup's password check - the user form now asks for the
@@ -80,13 +80,11 @@ a link the entrypoint could follow at the DMARC maps (I2), and every
 visitor sharing one sign-in limit behind an untrusted proxy (A1) - all fixed
 in `2.14.4`, with the lows the plan named; two reviews (Fable) of the fixes
 found nothing above low, and their lows were fixed too. The 2026-11-05
-external review ([security-audit-2026-11-05.md](security-audit-2026-11-05.md);
+The 2026-11-05 external review ([findings E1-E3 in docs/findings.md](findings.md#security-audit-2026-11-05);
 one reader, the tree only, no live system) found nothing above low: it held
 the session model, the origin check, the SQL layer, template escaping, the
 external commands, the validation, RBAC and re-auth, the image and CI against
-this document and agreed on each; its one note (E1) — the absent absolute
-session cap was stated in the guide but not under Accepted risks — is now
-placed there by the owner (2026-11-06).
+this document and agreed on each; its one note (E1) — placed there by the owner (2026-11-06).
 (2) **Accepted risks** —
 deliberate departures beyond the mandatory, recorded so the decision is not
 lost.

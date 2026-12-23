@@ -28,7 +28,7 @@ directory).
 
 | ID | Topic | Status | Progress | Plan |
 |---|---|---|---|---|
-| security-audit-2026-10-17 | Stage H of the 2026-10-17 security audit: the host's S1, S2, S5 and the DNS of S3 | S3's DMARC record is published; CAA is not, and `mixfed.ru` is not the project's zone any more; S1/S2/S5 were the old test host, decommissioned 2026-12-20 | S3: DMARC done, CAA open; S1/S2/S5 moot | [security-audit-2026-10-17.md](security-audit-2026-10-17.md) § Stage H |
+| security-audit-2026-10-17 | Stage H of the 2026-10-17 security audit: the host's S1, S2, S5 and the DNS of S3 | S3's DMARC record is published; CAA is not, and `mixfed.ru` is not the project's zone any more; S1/S2/S5 were the old test host, decommissioned 2026-12-20 | S3: DMARC done, CAA open; S1/S2/S5 moot | findings § Stage H |
 | go-milter-upstream | An issue and a PR for go-milter: its header map outlives a message and is unbounded | merged 2026-11-24 (`ecca1f2`), **no release carries it**: `v0.5.0` predates the merge (checked 2026-12-18). The vendored copy lacks v0.5.0's packet-parsing and panic fixes (`5cf363a`, `62dee94`); the switch waits for upstream's tag, the `NoHeaderMap` follow-up after it | — | [third_party/go-milter/PATCHES.md](../third_party/go-milter/PATCHES.md) |
 
 After a context reset, pick an item marked `agreed` or `in progress`, then work

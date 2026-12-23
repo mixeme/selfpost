@@ -276,8 +276,9 @@ question, the comment says so and what was measured instead - "measured on
 the e2e stand, 2026-10-14: ..." - and a measurement is never written as if
 it were read. A test fixture copied from a real log says where and when it
 was seen; one composed by hand says that it was composed. The heuristics
-review of 2026-10-14 ([audit-2026-10-12](audit-2026-10-12.md), stage 2c; the
-[assumptions register](assumptions-2026-10-14.md)) brought the code that
+review of 2026-10-14 (stage 2c; the code audit and the assumptions register,
+see [docs/findings.md](findings.md) for their ID registry) brought the code
+that
 existed then up to this rule.
 
 ---
@@ -616,7 +617,7 @@ There is no `docs/archive/` directory.
 | Security requirements and accepted risks | [security.md](security.md) |
 | SQLite schema and migrations | [schema-migrations.md](schema-migrations.md) |
 | Roadmap | [roadmap.md](roadmap.md) |
-| Closed audits, cited by finding id from the code | [audit-2026-10-12.md](audit-2026-10-12.md), [assumptions-2026-10-14.md](assumptions-2026-10-14.md), [security-audit-2026-10-17.md](security-audit-2026-10-17.md) |
+| Closed audits, cited by finding id from the code | [docs/findings.md](findings.md) — the ID registry (the audit files themselves were removed; see it) |
 | Active design plans | [plans/](plans/) |
 | Release history | [CHANGELOG.md](../CHANGELOG.md) |
 
