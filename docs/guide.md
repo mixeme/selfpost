@@ -1185,9 +1185,13 @@ unless set — SelfPost sets them (Postfix 3.10.13, `src/smtpd/smtpd.c:775`,
   message, so one application cannot spend the whole window on recipient
   lines. Capped at the largest number Postfix takes, so a very large
   `RATE_LIMIT_MESSAGES_PER_IP` does not wrap it.
-- `smtpd_client_auth_rate_limit` — `RATE_LIMIT_MESSAGES_PER_IP`. One
-  authentication per connection is ordinary; this ceiling is what a
-  credential-guessing client reaches.
+- `smtpd_client_auth_rate_limit` — `10 × RATE_LIMIT_MESSAGES_PER_IP`. A
+  client that submits one message per connection authenticates once per
+  message, so a ceiling at the message limit would refuse a working sender's
+  AUTH before its MAIL (measured by the e2e run of v2.16.25, which failed its
+  level-1 step at `450 4.7.1 Error: too many AUTH commands` on the 50th
+  attempt of 60); ten messages' worth of authentications in a window is still
+  what only a credential-guessing client reaches.
 
 Both count commands sent, accepted or not, so a refused attempt still spends
 the budget. Neither writes a send-log row: they answer before the envelope is

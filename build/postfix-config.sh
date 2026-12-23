@@ -445,8 +445,13 @@ postconf -e \
 # values below are the level-1 message limit's: one message may address up to
 # smtpd_recipient_limit (1000) recipients, and an application that sends as
 # that many per message would otherwise lose its own mail to the recipient
-# ceiling. AUTH: one authentication per connection is the normal case, so
-# level-1 messages is a ceiling only a brute force reaches.
+# ceiling. AUTH is ten times the message limit, not equal to it: a client that
+# submits one message per connection authenticates once per message, so an
+# AUTH ceiling at the message limit would refuse a working sender's AUTH
+# before its MAIL — the e2e run of v2.16.25 measured exactly that (the gate's
+# level-1 step failed at "450 4.7.1 Error: too many AUTH commands" on attempt
+# 50 of 60). Ten messages' worth of authentications in a window is still only
+# a brute force reaching.
 #
 # The sender check's refusals are counted once per message, not per recipient
 # (a From: that is not the login's is refused at DATA), so these do not
@@ -461,11 +466,15 @@ RATE_RCPTS=$((RATE_MSGS * 1000))
 if [ "$RATE_RCPTS" -gt 2147483647 ]; then
 	RATE_RCPTS=2147483647
 fi
+RATE_AUTHS=$((RATE_MSGS * 10))
+if [ "$RATE_AUTHS" -gt 2147483647 ]; then
+	RATE_AUTHS=2147483647
+fi
 postconf -e \
 	"mynetworks=127.0.0.0/8 [::ffff:127.0.0.0]/104 [::1]/128" \
 	"smtpd_client_message_rate_limit=${RATE_MSGS}" \
 	"smtpd_client_recipient_rate_limit=${RATE_RCPTS}" \
-	"smtpd_client_auth_rate_limit=${RATE_MSGS}" \
+	"smtpd_client_auth_rate_limit=${RATE_AUTHS}" \
 	"anvil_rate_time_unit=${RATE_WINDOW}s"
 
 # Milter chain. The sender check comes first and is strict

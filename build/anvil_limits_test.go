@@ -56,6 +56,29 @@ func TestRecipientCeilingIsCappedBeforeItWraps(t *testing.T) {
 	}
 }
 
+// The AUTH ceiling is ten times the message limit, capped the same way: a
+// client that submits one message per connection authenticates once per
+// message, so an AUTH ceiling at the message limit refused a working sender's
+// AUTH before its MAIL — measured by the e2e run of v2.16.25, whose level-1
+// step failed at "450 4.7.1 Error: too many AUTH commands" on attempt 50 of 60
+// (RATE_MSGS = 50).
+func TestAuthCeilingIsAboveTheMessageLimit(t *testing.T) {
+	text := postfixConfig(t)
+	if !strings.Contains(text, "RATE_AUTHS=$((RATE_MSGS * 10))") {
+		t.Fatal("the AUTH ceiling is not ten times the message limit")
+	}
+	cap := regexp.MustCompile(`if \[ "\$RATE_AUTHS" -gt 2147483647 \]; then`)
+	if !cap.MatchString(text) {
+		t.Fatal("the AUTH ceiling is not capped at the largest int")
+	}
+	if strings.Contains(text, `"smtpd_client_auth_rate_limit=${RATE_MSGS}"`) {
+		t.Fatal("the AUTH ceiling is at the message limit: a working sender's AUTH is refused before its MAIL")
+	}
+	if !strings.Contains(text, `"smtpd_client_auth_rate_limit=${RATE_AUTHS}"`) {
+		t.Fatal("smtpd_client_auth_rate_limit is not set from the capped value")
+	}
+}
+
 // The comments name the Postfix version and the functions behind the behaviour,
 // as the evidence rule asks: a reader must be able to check the claim.
 func TestAnvilLimitsCitePostfixSources(t *testing.T) {
