@@ -5,6 +5,111 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+## [2.16.24] - 2026-12-23
+Migrations 0015 and 0016; schema 16.
+
+The whole-project review of 2026-12-22
+([docs/review-2026-12-22.md](docs/review-2026-12-22.md), 49 commits from
+`09404b8` to `706d5f3`): no critical, one high, twenty-three mediums, and the
+actionable lows. The mail-path guarantees the review re-read held — the sender
+check, the signer, the anvil limits, the tenant boundary, the restore guards.
+
+### Security
+
+- **A password change rotates the session and revokes in one transaction**
+  (`d5e227d`). A stolen copy of the old cookie stopped at the end of its
+  sliding lifetime, and a failed delete was only logged while the page said
+  done; on the reset-link path the sessions ended outside the transaction too.
+- **The DMARC report's domain is checked inside the insert transaction**
+  (`e83a96b`): a domain deleted (and added again) between the check and the
+  insert took the report under its name's new owner.
+- **The test message limit is counted and inserted in one transaction**
+  (`96767a6`): parallel requests passed the ten an hour together.
+- **The vendored go-milter gets the packet checks of upstream v0.5.0**
+  (`84f1a73`): a 1 MiB length bound and a zero-length refusal in `readPacket`,
+  length checks before the two `data[0]` reads, and a `recover` in
+  `HandleMilterCommands` — a malformed packet ended the panel's process, not
+  the connection.
+- **The certificate and key are checked as a pair at start and on every
+  reload** (`1c4b658`): two files of the right names from different renewals
+  left every smtpd with "TLS context initialization failed".
+- **The stop budgets nest** (`4c95ad8`): Docker 45 s > supervisord's panel
+  `stopwaitsecs` 40 s > the panel's 35 s plan — the defaults killed the panel
+  mid-mail — and a stop cancels the mail still being sent.
+- **An imported DKIM key is at least 2048 bits** (`bad1750`), the generation's
+  own size; the import took 1024. And a plain backup refuses the `.spbk` name:
+  it would carry the plain tar under the encrypted envelope's name.
+- **`.dockerignore` excludes `.env`, `data/`, `certs/` and archives**,
+  `0a24e15`: a build from an operator's directory could send the live
+  database, DKIM keys, `sasldb2`, `mail.log` and the TLS key into the context.
+
+### Fixed
+
+- **The Outbound log's status filter is answered from four partial indexes**
+  (`7740299`, migration `0015`): a page or count narrowed by status alone
+  walked the whole send log, literal or parameter alike. Measured with
+  EXPLAIN QUERY PLAN; the review's status literals change nothing, and a plain
+  `(status, id)` regressed the sweep and refusal indexes.
+- **The domain's and an application's rate limits go with their rows**
+  (`3a8ec8f`): the cleanup ran outside the delete, so a failure left a limit
+  nobody could reach or remove.
+- **A recalculated auto limit does not overwrite a hand-set one** (`8bb0223`):
+  the write now carries `mode = 'auto'` in its WHERE.
+- **The outbound journal writes a message's recipients in one transaction**
+  (`9f2cda1`): one commit per recipient on the panel's single connection.
+- **The DMARC ingest refuses at the size Postfix does** (`8d9c8c4`,
+  `DMARC_MESSAGE_SIZE_LIMIT`, read and exported to the pipe service at last),
+  and a report's fields are bounded per kind (`50c86a2`) with a 256 MiB
+  payload budget per domain: measured, the worst report cost 6.6 MiB and 500
+  of them 3.2 GiB.
+- **Both off-by-default anvil limits are on** (`2adcbb4`): recipients and AUTH
+  attempts count in the level-1 window; the review measured them at 0 on a
+  live server.
+- **The DMARC parse-failure counter is one statement** (`523b071`); 20
+  parallel increments read 3 of 20 on the old code.
+- **Indexes for the domain's application list and a user's sessions**
+  (`7378bcd`, migration `0016`), each plan measured; a composite and a third
+  named index were measured and dropped, with the reasons in the migration.
+- **A domain administrator is not sent to a page the relay switched off**
+  (`6b42e06`): the post-sign-in redirect reads `INBOUND_RELAY_ENABLE`.
+- **The domain's report address is stored trimmed and lower-cased**
+  (`3e1f18e`), whichever path wrote it; an import could store a case the
+  operator never typed.
+- **No line of `mail.log` grows the tailer without bound** (`2821000`): a line
+  over 1 MiB is dropped with a log line, and a cut-short read of result lines
+  is logged, not silent.
+- **`TLS_RELOAD_INTERVAL_SECONDS` reaches the container** (`1b04d58`), and is
+  in the guide's environment table; an operator's value never left `.env`
+  before.
+- **`dnscheck.Forget` drops the inbound cache by prefix** (`0a24e15`): a
+  re-imported domain answered from before its deletion.
+
+### Changed
+
+- **A Log tailer card on Health** (`07fac18` mockup, accepted; `9553789`
+  implementation): the time the tailer could not read `mail.log`, per period,
+  and whether it reads now — a tailer gone silent was invisible, `/healthz`
+  green while delivery lines queued for ever.
+- **`Cache-Control: no-store` on the three pages a token reaches**
+  (`3f453db`), `aria-label` on every read-only field (`a2447ef`), and the
+  polled regions no longer re-announce themselves to a screen reader every
+  five seconds (`dd7431f`).
+- **The header ceiling is 64 KiB** (`706d5f3`), and the origin-refusal log
+  bounds its values.
+- **CI runs the race detector, parses every compose file and builds the
+  image** (`e457f08`, `b2f49e5`); the race step's first run found a real race
+  in the vendored module's test (`cd3736c`). The e2e stand comes down on every
+  path (`3673933`).
+- **The mail stack is built once per process** (`aa72463`), the rebuild
+  sequence is written once (`aeed02a`), and the test message and the DMARC
+  address are services' work (`331b256`) — the handlers no longer hold
+  business steps.
+- **The Go patch is pinned at 1.27.5** (`e5e6ff0`) in the image base and both
+  workflows; the e2e module is on the root's dependencies (`f1bc31c`).
+- **Documents brought back to the tree** (`fb0affc`, `1b4b251`): the
+  dependency table, README's pin, the CI description, the route table, the
+  code-layer rule, 0007's days, the role table and the gateway warning.
+
 ## [2.16.23] - 2026-12-19
 No migration; schema 14.
 
