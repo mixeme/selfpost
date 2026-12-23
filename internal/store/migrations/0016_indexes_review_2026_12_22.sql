@@ -1,0 +1,29 @@
+-- Two indexes the review of 2026-12-22 asked for, measured with EXPLAIN QUERY
+-- PLAN before this file was written (the low findings, "Storage").
+--
+-- applications (domain_id) bare: the domain page lists an application's rows
+-- by its domain (`WHERE domain_id = ? ORDER BY login`). Without any index on
+-- the column the plan was `SCAN applications USING INDEX
+-- sqlite_autoindex_applications_1` - the unique login index walked whole -
+-- and with the bare index it is `SEARCH applications USING INDEX
+-- (domain_id=?)` plus a sort of that domain's few rows.
+--
+-- A composite (domain_id, login) was measured and NOT taken: it makes the
+-- list read the order from the index (no sort), but SQLite then prefers it for
+-- the notifier's refusal query, whose join to applications picks the
+-- send_log side by domain_id and sorts (`TEMP B-TREE FOR ORDER BY`) instead of
+-- reading idx_send_log_rejected - a worst plan on the table that grows with
+-- the mail. The bare index left that plan as it was. The sort on a domain's
+-- application rows is the cheaper price, on a table of a few dozen rows.
+--
+-- sessions (user_id): a session is deleted through a user's cascade as well
+-- as by token (DeleteOtherSessions, DeleteUserSessions), and the cascade
+-- walked the table (`SCAN sessions`), since only expires_at was indexed. It
+-- is a covering search on user_id now.
+--
+-- A third index the review named, send_log_lines (logged_at), was measured
+-- and NOT added: the prune already reads idx_send_log_lines_queue_id, whose
+-- two columns are queue_id and logged_at, so it takes the cutoff from that
+-- index; a bare (logged_at) index changed nothing in the plan.
+CREATE INDEX idx_applications_domain ON applications (domain_id);
+CREATE INDEX idx_sessions_user ON sessions (user_id);

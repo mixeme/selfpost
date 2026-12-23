@@ -132,6 +132,27 @@ func TestSendLogQueriesUseTheirIndexes(t *testing.T) {
 	}
 }
 
+// The two indexes added by 0016 (review 2026-12-22, the low findings, "Storage")
+// are used by the statements they were added for - and the notifier's refusal
+// query keeps its own plan, which is what ruled the composite
+// (domain_id, login) out: the sort it left there was a worse plan on the table
+// that grows with the mail.
+func TestTheTwoNewIndexesAreUsed(t *testing.T) {
+	s := openTestStore(t)
+	apps := explain(t, s, `SELECT id, domain_id, login FROM applications WHERE domain_id = ? ORDER BY login`, 1)
+	if !strings.Contains(apps, "SEARCH applications USING INDEX idx_applications_domain (domain_id=?)") {
+		t.Errorf("the domain's applications are not read through idx_applications_domain:\n%s", apps)
+	}
+	sessions := explain(t, s, `DELETE FROM sessions WHERE user_id = ?`, 1)
+	if !strings.Contains(sessions, "SEARCH sessions USING COVERING INDEX idx_sessions_user (user_id=?)") {
+		t.Errorf("a user's sessions are not deleted through idx_sessions_user:\n%s", sessions)
+	}
+	refusals := explain(t, s, limitRefusalsQuery, "2026-10-01T00:00:00Z")
+	if !strings.Contains(refusals, "SEARCH l USING INDEX idx_send_log_rejected (created_at>?)") {
+		t.Errorf("the refusal query no longer reads idx_send_log_rejected - an index added for another query changed it:\n%s", refusals)
+	}
+}
+
 // The Outbound log's days are whole UTC days: from the first's midnight up
 // to, not including, midnight after the last; the status is a row's.
 func TestSendLogFilterDaysAndStatus(t *testing.T) {
