@@ -237,7 +237,7 @@ func (s *Server) muxes() (public, authed *http.ServeMux) {
 	// A URL reads like the menu: /<group>/<page>, an entity under its list, an
 	// action under the thing it changes (docs/plans/panel-redesign.md §
 	// Routes). The pre-2.0 paths are gone, not redirected.
-	authed.HandleFunc("GET /{$}", redirectHome)
+	authed.HandleFunc("GET /{$}", s.redirectHome)
 	authed.HandleFunc("GET /help", h.HandleHelp)
 
 	// Account: every signed-in user's own.
@@ -358,13 +358,25 @@ func globalOnly(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-func redirectHome(w http.ResponseWriter, r *http.Request) {
+// redirectHome sends the visitor to the first page they reach. It is a method
+// for the config alone: the inbound pages exist only with the relay on
+// (INBOUND_RELAY_ENABLE), and a user who reaches only inbound with it off must
+// not be sent to a route that is not there (review 2026-12-22, the low
+// findings, "HTTP layer").
+func (s *Server) redirectHome(w http.ResponseWriter, r *http.Request) {
 	p, ok := auth.PrincipalFromRequest(r)
 	if ok && !p.IsGlobal() {
 		// A domain administrator lands on what they reach: their sending
 		// domains, or the inbound ones when that is all they are assigned.
 		if !p.HasOutbound() && p.HasInbound() {
-			http.Redirect(w, r, "/inbound/domains", http.StatusSeeOther)
+			if s.cfg.InboundEnabled {
+				http.Redirect(w, r, "/inbound/domains", http.StatusSeeOther)
+				return
+			}
+			// Their assignment is inbound mail, and the pages for it are
+			// switched off: Help answers every signed-in user and says what
+			// the server does.
+			http.Redirect(w, r, "/help", http.StatusSeeOther)
 			return
 		}
 		http.Redirect(w, r, "/outbound/domains", http.StatusSeeOther)

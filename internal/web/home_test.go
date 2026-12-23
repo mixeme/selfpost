@@ -12,20 +12,28 @@ import (
 	"github.com/mixeme/selfpost/internal/web/auth"
 )
 
-// The root sends each user to the first thing they reach.
+// The root sends each user to the first thing they reach. The inbound pages
+// exist only with the relay on: a user who reaches only inbound and meets a
+// server with it off lands on Help, not on a route that is not there
+// (review 2026-12-22, the low findings, "HTTP layer").
 func TestRedirectHomeFollowsTheReach(t *testing.T) {
+	withInbound := &Server{cfg: Config{InboundEnabled: true}}
+	withoutInbound := &Server{cfg: Config{}}
 	for _, tc := range []struct {
 		name string
+		s    *Server
 		p    auth.Principal
 		want string
 	}{
-		{"global", auth.Principal{Role: auth.RoleGlobal}, "/overview"},
-		{"outbound", auth.Principal{Role: auth.RoleDomain, Domains: []int64{1}}, "/outbound/domains"},
-		{"both", auth.Principal{Role: auth.RoleDomain, AllDomains: true, AllInbound: true}, "/outbound/domains"},
-		{"inbound only", auth.Principal{Role: auth.RoleDomain, InboundDomains: []int64{1}}, "/inbound/domains"},
+		{"global", withInbound, auth.Principal{Role: auth.RoleGlobal}, "/overview"},
+		{"global without the relay", withoutInbound, auth.Principal{Role: auth.RoleGlobal}, "/overview"},
+		{"outbound", withInbound, auth.Principal{Role: auth.RoleDomain, Domains: []int64{1}}, "/outbound/domains"},
+		{"both", withInbound, auth.Principal{Role: auth.RoleDomain, AllDomains: true, AllInbound: true}, "/outbound/domains"},
+		{"inbound only", withInbound, auth.Principal{Role: auth.RoleDomain, InboundDomains: []int64{1}}, "/inbound/domains"},
+		{"inbound only, the relay off", withoutInbound, auth.Principal{Role: auth.RoleDomain, InboundDomains: []int64{1}}, "/help"},
 	} {
 		rec := httptest.NewRecorder()
-		redirectHome(rec, auth.RequestWithPrincipal(httptest.NewRequest(http.MethodGet, "/", nil), tc.p))
+		tc.s.redirectHome(rec, auth.RequestWithPrincipal(httptest.NewRequest(http.MethodGet, "/", nil), tc.p))
 		if got := rec.Header().Get("Location"); rec.Code != http.StatusSeeOther || got != tc.want {
 			t.Errorf("%s: %d to %q, want 303 to %q", tc.name, rec.Code, got, tc.want)
 		}
