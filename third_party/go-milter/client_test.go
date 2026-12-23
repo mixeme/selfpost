@@ -5,6 +5,7 @@ import (
 	"net"
 	nettextproto "net/textproto"
 	"reflect"
+	"sync"
 	"testing"
 
 	"github.com/emersion/go-message/textproto"
@@ -271,16 +272,34 @@ func TestMilterClient_UsualFlow(t *testing.T) {
 }
 
 func TestMilterClient_AbortFlow(t *testing.T) {
-	macros := make(map[string]string)
+	// The callbacks run in the server's goroutine, the assertions in the test's:
+	// the map they hand over is guarded, or -race reports the read at
+	// "Validate macro values are preserved" as unsynchronised against the write
+	// in AbortMod (review 2026-12-22, the low findings: Serve and Close race in
+	// go-milter; found by the -race step added for RV-M22).
+	var mu sync.Mutex
+	var macros map[string]string
+	keep := func(m *Modifier) {
+		mu.Lock()
+		defer mu.Unlock()
+		macros = m.Macros
+	}
+	macro := func(name string) (string, bool) {
+		mu.Lock()
+		defer mu.Unlock()
+		v, ok := macros[name]
+		return v, ok
+	}
+	count := func(name string) int {
+		mu.Lock()
+		defer mu.Unlock()
+		return len(macros[name])
+	}
 	mm := MockMilter{
 		ConnResp: RespContinue,
 		HeloResp: RespContinue,
-		HeloMod: func(m *Modifier) {
-			macros = m.Macros
-		},
-		AbortMod: func(m *Modifier) {
-			macros = m.Macros
-		},
+		HeloMod:  keep,
+		AbortMod: keep,
 	}
 	s := Server{
 		NewMilter: func() Milter {
@@ -339,7 +358,7 @@ func TestMilterClient_AbortFlow(t *testing.T) {
 	if mm.HeloValue != "helo_host" {
 		t.Fatal("Wrong helo value:", mm.HeloValue)
 	}
-	if v, ok := macros["tls_version"]; !ok || v != "very old" {
+	if v, ok := macro("tls_version"); !ok || v != "very old" {
 		t.Fatal("Wrong tls_version macro value:", v)
 	}
 
@@ -349,7 +368,7 @@ func TestMilterClient_AbortFlow(t *testing.T) {
 	}
 
 	// Validate macro values are preserved for the abort callback
-	if v, ok := macros["tls_version"]; !ok || v != "very old" {
+	if v, ok := macro("tls_version"); !ok || v != "very old" {
 		t.Fatal("Wrong tls_version macro value: ", v)
 	}
 
@@ -358,8 +377,8 @@ func TestMilterClient_AbortFlow(t *testing.T) {
 	if mm.HeloValue != "repeated_helo_host" {
 		t.Fatal("Wrong helo value:", mm.HeloValue)
 	}
-	if len(macros["tls_version"]) != 0 {
-		t.Fatal("Unexpected macro data:", macros)
+	if n := count("tls_version"); n != 0 {
+		t.Fatal("Unexpected macro data:", n, "of tls_version")
 	}
 }
 
