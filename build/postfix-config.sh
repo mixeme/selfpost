@@ -812,8 +812,9 @@ if [ "${INBOUND_RELAY_ENABLE}" = "true" ] || [ "${DMARC_REPORTS_ENABLE}" = "true
 	# = normalize""). Since 3.9 normalize is also the default (src/smtpd/
 	# smtpd.c:830, "Postfix >= 3.9: normalize"; src/global/mail_params.h:4313,
 	# DEF_SMTPD_FORBID_BARE_LF "normalize"); the line stays so that port 25
-	# does not depend on a default (it came in 2.6.1, while the image's
-	# Postfix 3.7.11 defaulted to "no").
+	# does not depend on a default (it came in 2.6.1; this image's
+	# Postfix 3.10.13 defaults to "normalize", per src/global/mail_params.h:4313,
+	# DEF_SMTPD_FORBID_BARE_LF "normalize"; the line stays so port 25 pins it).
 	# Its exclusions default to $mynetworks (mail_params.h:4316), loopback
 	# only here (above), so no client is spared. The submission ports take
 	# the default, normalize as well since this Postfix: an application whose
