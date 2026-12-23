@@ -435,16 +435,37 @@ postconf -e \
 # proxy - measured on a live server, 2026-10-15, Docker 29.6.1 (assumptions
 # C-K5; guide, "Rate limiting - level 1").
 #
-# mynetworks is said here, loopback only, and not left to the package: it is
-# what the exceptions above and smtpd_forbid_bare_newline_exclusions (below)
-# spare. The value is the one Debian's debconf default gives (postfix
-# 3.10.13-0+deb13u1, debian/templates:124-126, "postfix/mynetworks", written
-# by debian/postfix.postinst:249-262 on a new main.cf, where :180,
-# fset_all_changed, marks every debconf value to be written; main.cf.in:28 has 127.0.0.0/8
-# alone), so on this image it changes nothing.
+# Two more anvil limits come with it, and both are off by default (0):
+# smtpd_client_recipient_rate_limit and smtpd_client_auth_rate_limit (Postfix
+# 3.10.13, src/smtpd/smtpd.c:775 and :798, :3005 and :4408 for RCPT, :2150
+# for AUTH). Each counts the commands a client sends per anvil_rate_time_unit
+# "regardless of whether or not Postfix actually accepts" them (the same
+# manual entries), so a connection that sprays recipients or AUTH tries is cut
+# at 450 4.7.1 before the milter and the database see every line of it. The
+# values below are the level-1 message limit's: one message may address up to
+# smtpd_recipient_limit (1000) recipients, and an application that sends as
+# that many per message would otherwise lose its own mail to the recipient
+# ceiling. AUTH: one authentication per connection is the normal case, so
+# level-1 messages is a ceiling only a brute force reaches.
+#
+# The sender check's refusals are counted once per message, not per recipient
+# (a From: that is not the login's is refused at DATA), so these do not
+# change what the send log records.
+#
+# The recipient ceiling is RATE_MSGS * 1000, and RATE_MSGS may be as large as
+# a Postfix int (need_number above, 2147483647): the product would overflow
+# and reach postconf as a wrapped number. The ceiling is capped at the
+# largest int instead, which is in effect no ceiling at all at that size -
+# what an operator who sets 2 milliard messages an hour has asked for.
+RATE_RCPTS=$((RATE_MSGS * 1000))
+if [ "$RATE_RCPTS" -gt 2147483647 ]; then
+	RATE_RCPTS=2147483647
+fi
 postconf -e \
 	"mynetworks=127.0.0.0/8 [::ffff:127.0.0.0]/104 [::1]/128" \
 	"smtpd_client_message_rate_limit=${RATE_MSGS}" \
+	"smtpd_client_recipient_rate_limit=${RATE_RCPTS}" \
+	"smtpd_client_auth_rate_limit=${RATE_MSGS}" \
 	"anvil_rate_time_unit=${RATE_WINDOW}s"
 
 # Milter chain. The sender check comes first and is strict

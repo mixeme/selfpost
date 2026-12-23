@@ -1175,6 +1175,24 @@ This is an anvil limit per client IP and listener. It keeps working even if the
 journal-milter (level 2) is down. There is no per-IP bypass except the
 container's own loopback.
 
+Two more anvil limits count in the same window, and Postfix leaves both off
+unless set — SelfPost sets them (Postfix 3.10.13, `src/smtpd/smtpd.c:775`,
+`:798`, `:3005`/`:4408` for RCPT, `:2150` for AUTH):
+
+- `smtpd_client_recipient_rate_limit` — `RATE_LIMIT_MESSAGES_PER_IP` × 1000,
+  the recipients one message may address (`smtpd_recipient_limit`). A client
+  that sprays recipients is refused `450 4.7.1` before the milter sees the
+  message, so one application cannot spend the whole window on recipient
+  lines. Capped at the largest number Postfix takes, so a very large
+  `RATE_LIMIT_MESSAGES_PER_IP` does not wrap it.
+- `smtpd_client_auth_rate_limit` — `RATE_LIMIT_MESSAGES_PER_IP`. One
+  authentication per connection is ordinary; this ceiling is what a
+  credential-guessing client reaches.
+
+Both count commands sent, accepted or not, so a refused attempt still spends
+the budget. Neither writes a send-log row: they answer before the envelope is
+finished.
+
 **The client IP is the real one over IPv4 only.** Docker's port publishing
 keeps an IPv4 client's address, but the compose network has no IPv6, so a
 client that reaches the server over IPv6 is carried by Docker's proxy and
