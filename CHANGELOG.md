@@ -5,6 +5,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+## [2.16.28] - 2026-12-23
+No migration; schema 16.
+
+### Fixed
+
+- **Reviews' remaining lows closed** — everything the 2026-12-22 review
+  priced as doable is done (`7c5eb66`, `3b5da44`, `5196a25`, `91bf0ce`,
+  `5b0dee2`, `0e9d5ce`): the e2e suite runs its independent steps after a
+  failure; the logtail tests wait for the follower instead of sleeping;
+  supervisord's own log goes to the container's stderr instead of
+  `/dev/null`; the base-package watch list covers supervisor, logrotate,
+  libsasl2-modules, db-util and ca-certificates (versions measured on the
+  live 2.16.27 image); the rspamd signature's text contract is pinned by a
+  test; the bare-newline comment names this image's Postfix 3.10.13
+  default; product.md speaks of the shipped features in the past tense.
+
 ## [2.16.27] - 2026-12-23
 No migration; schema 16.
 
