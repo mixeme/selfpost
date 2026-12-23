@@ -162,3 +162,28 @@ func TestARebuildThatChangesNothingDoesNotReload(t *testing.T) {
 		t.Errorf("a changed map: %d reloads in all, want 3", *reloads)
 	}
 }
+
+// ResetReloadHook puts the reload back on supervisord's path: a hook set for
+// one block of work — the DMARC maps bootstrap, main.go — must not outlive it
+// when other roles share the same Postfix, or every later rebuild's reload
+// becomes a no-op and Postfix keeps reading maps it was never told about
+// (v2.16.26's release e2e run, the dmarc_report gate).
+func TestResetReloadHookPutsSupervisordBack(t *testing.T) {
+	dir := t.TempDir()
+	p := New(dir)
+	p.SetReloadHook(func() error { return nil })
+
+	// The hook is active: a rebuild writes a changed map and reload is not
+	// called through supervisord. RebuildSenderLoginMaps needs the map to
+	// change to reach the reload at all, so the first write does that.
+	if err := p.RebuildSenderLoginMaps([]Binding{{"@example.com", "app1"}}); err != nil {
+		t.Fatal(err)
+	}
+
+	p.ResetReloadHook()
+	// Under the real supervisord path this would fail here — no supervisord on
+	// the test host — which is exactly the proof that the default is back.
+	if err := p.RebuildSenderLoginMaps([]Binding{{"@example.com", "app2"}}); err == nil {
+		t.Error("after ResetReloadHook the reload still goes through the hook, not supervisord")
+	}
+}

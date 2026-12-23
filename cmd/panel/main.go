@@ -438,10 +438,20 @@ func run() error {
 	}
 
 	if !restored && cfg.dmarcEnabled {
+		// The bootstrap rebuilds the DMARC maps without asking supervisord for
+		// a reload — Postfix has not started yet (the wrapper waits for the
+		// panel's milter sockets, build/postfix-wrapper.sh). The no-reload
+		// hook must not outlive this block: it sits on the process's one mail
+		// stack since the stack became shared (aa72463), and a hook left on it
+		// silently turned every later rebuild's reload into a no-op — Postfix
+		// kept reading maps it had not been told about, and a hosted report
+		// address answered "User unknown in relay recipient table" until the
+		// panel restarted (v2.16.26's release e2e run, the dmarc_report gate).
 		ms.pf.SetReloadHook(func() error { return nil })
 		if err := ms.DMARC.Resync(); err != nil {
 			log.Printf("dmarc maps bootstrap: %v", err)
 		}
+		ms.pf.ResetReloadHook()
 	}
 
 	// The filter lists as files, on every start: the spam filter's

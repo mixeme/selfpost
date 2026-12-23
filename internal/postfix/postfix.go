@@ -85,10 +85,21 @@ func (p *Postfix) Reload() error {
 
 // SetReloadHook replaces how configuration is applied after a rebuild. Tests
 // that cannot reach supervisord use this to verify file regeneration alone.
+// Call ResetReloadHook afterwards when the hook must not outlive that work: a
+// hook left on a stack other roles share silently turns every later rebuild's
+// reload into a no-op — the DMARC bootstrap did exactly that to the panel
+// after the mail stack became one per process, and Postfix stopped re-reading
+// its maps (v2.16.26's release e2e run, the dmarc_report gate).
 func (p *Postfix) SetReloadHook(fn func() error) {
 	if fn != nil {
 		p.reload = fn
 	}
+}
+
+// ResetReloadHook puts the reload back on its default path — supervisord, as
+// New built it.
+func (p *Postfix) ResetReloadHook() {
+	p.reload = reloadViaSupervisor
 }
 
 // renderSenderLoginMaps builds the sender_login_maps file contents. Keys are
