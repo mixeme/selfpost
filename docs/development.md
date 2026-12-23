@@ -158,9 +158,9 @@ dependencies must be permissive or GPL-family (see
 | Package | Version | Repository | License |
 |---|---|---|---|
 | `github.com/emersion/go-milter` | v0.4.1, patched in `third_party/go-milter` (its `PATCHES.md`; `replace` in `go.mod`) | <https://github.com/emersion/go-milter> | BSD-2-Clause |
-| `github.com/emersion/go-msgauth` | v0.7.0 (`dkim`, the signer) | <https://github.com/emersion/go-msgauth> | MIT |
-| `golang.org/x/crypto` | v0.58.0 | <https://github.com/golang/crypto> | BSD-3-Clause |
-| `modernc.org/sqlite` | v1.60.1 | <https://gitlab.com/cznic/sqlite> (mirror: <https://github.com/modernc-org/sqlite>) | BSD-3-Clause |
+| `github.com/emersion/go-msgauth` | v0.7.1 (`dkim`, the signer) | <https://github.com/emersion/go-msgauth> | MIT |
+| `golang.org/x/crypto` | v0.62.0 | <https://github.com/golang/crypto> | BSD-3-Clause |
+| `modernc.org/sqlite` | v1.64.0 (SQLite 3.54.1) | <https://gitlab.com/cznic/sqlite> (mirror: <https://github.com/modernc-org/sqlite>) | BSD-3-Clause |
 
 Transitive dependencies — `go mod graph` / `go.sum`; all indirect packages in
 the tree are AGPL-3.0-compatible.
@@ -179,7 +179,7 @@ the tree are AGPL-3.0-compatible.
 
 | Package | Version | Repository | License |
 |---|---|---|---|
-| `github.com/emersion/go-msgauth` | v0.6.8 | <https://github.com/emersion/go-msgauth> | MIT |
+| `github.com/emersion/go-msgauth` | v0.7.1 (`dkim`), `golang.org/x/crypto` v0.62.0 | <https://github.com/emersion/go-msgauth> | MIT |
 
 The test module is not part of the main `go build` graph and is not shipped in
 the image. The e2e sink image also installs dkimpy (`python3-dkim`, Debian
@@ -535,10 +535,14 @@ Workflows in [.github/workflows/](../.github/workflows/). What each job runs —
 ### `test.yml` — every push and PR to `main`
 
 `design-first` (needs the full history) → `gofmt -l` → `go vet ./...` →
-Staticcheck 2026.1 → `go test ./...` (main module, no e2e; includes the panel guard tests, see
-[§ Panel pages](#panel-pages-the-component-kit-and-its-guards)) → the e2e
+Staticcheck 2026.2.2 → `go test ./...` (main module, no e2e; includes the panel guard tests, see
+[§ Panel pages](#panel-pages-the-component-kit-and-its-guards)) →
+`govulncheck@v1.9.0 ./...` → the e2e
 module compiled, not run (`go vet ./...`, Staticcheck and
-`go test -c -o /dev/null .` in `test/e2e`).
+`go test -c -o /dev/null .` in `test/e2e`) → the vendored go-milter's tests
+(`third_party/go-milter`, with `-race`) → `docker compose config --quiet` over
+the base file and each of the four reverse-proxy/antispam fragments merged
+with it → `docker build` of the image (`build/Dockerfile`), not run.
 
 ### `release.yml` — a pushed `vX.Y.Z` tag, or a `workflow_dispatch` with SemVer
 

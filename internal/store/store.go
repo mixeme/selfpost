@@ -35,14 +35,14 @@ type Store struct {
 func Open(path string) (*Store, error) {
 	// _pragma parameters are applied on every pooled connection by the driver,
 	// so foreign-key enforcement and WAL survive connection churn.
-	// modernc.org/sqlite v1.60.1, conn.go newConn() -> sqlite.go
+	// modernc.org/sqlite v1.64.0, conn.go newConn() -> sqlite.go
 	// applyQueryParams(): the _pragma list runs on every new connection,
 	// busy_timeout first. SQLite 3.53.4: foreign_keys is per connection
 	// (https://sqlite.org/foreignkeys.html § 2), journal_mode=WAL stays in the
 	// file (https://sqlite.org/wal.html § 3.3).
 	//
 	// _txlock=immediate: every transaction that may write takes the write
-	// lock at BEGIN (modernc.org/sqlite v1.60.1, sqlite.go applyQueryParams()
+	// lock at BEGIN (modernc.org/sqlite v1.64.0, sqlite.go applyQueryParams()
 	// sets beginMode, tx.go newTx() issues "begin immediate"; read-only
 	// transactions keep a plain begin). A deferred BEGIN starts nothing
 	// until the first access (lang_transaction.html § 2.2), so two processes
@@ -58,7 +58,7 @@ func Open(path string) (*Store, error) {
 	// One connection: database/sql then runs this process's statements and
 	// transactions one after another, so none of them meets another's lock.
 	// The driver does not serialise across connections (modernc.org/sqlite
-	// v1.60.1, conn.go: the conn's mutex is its own); between processes - the
+	// v1.64.0, conn.go: the conn's mutex is its own); between processes - the
 	// dmarc-ingest command opens this file too - SQLite allows one write
 	// transaction at a time (https://sqlite.org/lang_transaction.html § 2.1)
 	// and the other waits out busy_timeout.
@@ -82,7 +82,7 @@ func Open(path string) (*Store, error) {
 // container (entrypoint.sh) - Postfix among them. SQLite
 // creates a file with 0644 less the umask, and the panel sets no umask; the
 // -wal and -shm files take the database file's mode when they are created
-// (SQLite 3.53.4 as modernc.org/sqlite v1.60.1 builds it,
+// (SQLite 3.54.1 as modernc.org/sqlite v1.64.0 builds it,
 // lib/sqlite_linux_386.go: findCreateFileMode(), "WAL and journal files are
 // created using the same permissions as the associated database file";
 // unixOpenSharedMemory(), robust_open(... st_mode&0777) of the database's
@@ -179,7 +179,7 @@ func (s *Store) migrate() error {
 			tx.Rollback()
 			continue
 		}
-		// One Exec runs the whole file: modernc.org/sqlite v1.60.1, stmt.go
+		// One Exec runs the whole file: modernc.org/sqlite v1.64.0, stmt.go
 		// stmt.exec(), "FALLBACK PATH: Multi-statement script" prepares and
 		// steps each statement of the tail in turn. It runs with foreign_keys
 		// ON, which cannot be switched off inside a transaction

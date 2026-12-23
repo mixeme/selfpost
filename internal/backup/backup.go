@@ -479,7 +479,7 @@ func writeTarFile(a *archive, name string, mode fs.FileMode, srcPath string) err
 // the panel is writing to the live file under WAL. It returns the snapshot path
 // and a cleanup function the caller must defer. (sqlite.org/lang_vacuum.html,
 // "VACUUM INTO": "transactional in the sense that the generated output
-// database is a consistent snapshot"; modernc.org/sqlite v1.60.1, sqlite.go,
+// database is a consistent snapshot"; modernc.org/sqlite v1.64.0, sqlite.go,
 // applyQueryParams(): each _pragma is run as "pragma <value>" on connect,
 // busy_timeout first.)
 func snapshotDB(dbPath string) (path string, cleanup func(), err error) {

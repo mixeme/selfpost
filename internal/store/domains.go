@@ -195,7 +195,7 @@ func scanDomain(r scanRow) (Domain, error) {
 }
 
 // isForeignKeyViolation reports whether err is a SQLite FOREIGN KEY conflict.
-// modernc.org/sqlite v1.60.1, conn.go newConn(): extended result codes are on
+// modernc.org/sqlite v1.64.0, conn.go newConn(): extended result codes are on
 // for every connection, so Error.Code() (error.go) is the extended code
 // (https://sqlite.org/rescode.html#constraint_foreignkey, _unique,
 // _primarykey); a unique index - the NOCASE one on logins too - fails as

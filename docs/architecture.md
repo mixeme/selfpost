@@ -308,7 +308,7 @@ then OpenDKIM did, in a program of its own (CHANGELOG `[2.8.0]`).
   deleting that domain leaves the server signed under the default selector,
   which is the same key only if that was the domain's.
 - **What is signed** — `relaxed/simple`, `rsa-sha256`, with
-  `github.com/emersion/go-msgauth` v0.7.0 (`dkim`). `h=`: every header of
+  `github.com/emersion/go-msgauth` v0.7.1 (`dkim`). `h=`: every header of
   the message whose name is in RFC 6376 § 5.4.1's list as OpenDKIM's
   `dkim_should_signhdrs[]` held it, and `Sender`, `List-Unsubscribe-Post`,
   `Content-Type`, `MIME-Version` and `Message-ID` besides (`signHeaders`;
@@ -880,7 +880,7 @@ only reads (the delete confirmation at `GET …/delete` renders a form).
 | Overview | `GET /overview`, `GET /overview/fragment` |
 | Outbound › Domains | `GET, POST /outbound/domains` · `/outbound/domains/{id}` · `POST …/dns-recheck` · `GET, POST …/delete` · `GET …/settings` · `POST …/settings/reports`, `…/ratelimit`, `…/ratelimit/recalc`, `…/export` |
 | Outbound › Applications | `GET, POST /outbound/domains/{id}/applications/new` · `GET, POST …/applications/{aid}` · `POST …/applications/{aid}/password`, `…/{aid}/ratelimit/recalc`, `…/{aid}/delete` |
-| Outbound › Log, Queue | `GET /outbound/log` · `/outbound/log/fragment` · `/outbound/log/{id}` · `GET /outbound/queue` · `/outbound/queue/fragment` |
+| Outbound › Log, Queue | `GET /outbound/log` · `/outbound/log/fragment` · `/outbound/log/{id}` · `GET /outbound/log/{id}/fragment` · `GET /outbound/queue` · `/outbound/queue/fragment` |
 | Outbound › DMARC reports | `GET /outbound/dmarc` · `…/dmarc/domains/{id}` · `…/dmarc/reports/{id}` — registered only with `DMARC_REPORTS_ENABLE=true` |
 | Inbound › Domains | `GET, POST /inbound/domains` · `/inbound/domains/{id}` · `POST …/dns-recheck`, `…/upstream`, `…/recipients` · `GET, POST …/delete` — registered only with `INBOUND_RELAY_ENABLE=true` |
 | Inbound › Log, Queue, Filter lists | `GET /inbound/log` · `GET /inbound/queue` · `/inbound/queue/fragment` · `GET, POST /inbound/filter-lists` · `POST /inbound/filter-lists/{id}/delete` — registered only with `INBOUND_RELAY_ENABLE=true` |

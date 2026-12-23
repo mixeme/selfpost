@@ -91,7 +91,7 @@ const domainByName = "domain_id = (SELECT d.id FROM domains d WHERE d.name = ?)"
 // stage 2). ?1 twice; a plain ? after it takes the next number.
 // SQLite 3.53.4, https://sqlite.org/lang_expr.html § 4: a plain ? is numbered
 // one more than the largest number already assigned; modernc.org/sqlite
-// v1.60.1, conn.go bind() and argFinder.find(): ?NNN takes argument NNN, a
+// v1.64.0, conn.go bind() and argFinder.find(): ?NNN takes argument NNN, a
 // plain ? the argument of its number.
 //
 // The unary + keeps domain_id out of the choice of index: the rows are found

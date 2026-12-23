@@ -993,7 +993,7 @@ What the *domain* role reaches inside what is assigned:
 
 | | `global` | `domain` |
 |---|---|---|
-| Overview, Server, the Outbound queue | yes | no (404) |
+| Overview, Server, the Outbound queue, Inbound › Queue | yes | no (404) |
 | Outbound: domain page, applications, Domain settings, log | every domain | assigned domains |
 | Outbound › DMARC reports | every report, with the ingest statistics | reports of assigned domains, without the ingest box |
 | Inbound: domain page, upstream, recipients, log | every domain | assigned inbound domains |
@@ -2044,7 +2044,10 @@ as that application; a session from any other address is refused with a 4xx at
 rate limits, and it takes exact addresses only — CIDR ranges are not parsed.
 An application that connects over IPv6 is seen from the Docker network's
 gateway, not its own address (see [Rate limiting — level
-1](#rate-limiting--level-1-ip-backstop)).
+1](#rate-limiting--level-1-ip-backstop)). **Do not put that gateway on this
+list**: it is the address every IPv6 client and the host's own loopback
+arrive from (level 1 above), so an entry naming it lets every such client
+submit as the application, not only the one you meant.
 
 It is **not an authentication boundary.** The SASL login itself still succeeds;
 the check runs in the journal-milter and is fail-open like level 2 (below):
