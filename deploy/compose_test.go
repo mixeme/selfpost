@@ -113,3 +113,41 @@ func seconds(t *testing.T, m [][]byte, what string) int64 {
 	}
 	return n
 }
+
+// The rspamd sidecar signs every message it lets through in
+// X-SelfPost-Filter, and the panel's inbound journal reads a verdict only
+// next to a signature it can recompute (internal/milter.FilterSignature).
+// The two live in different images, so the contract is only this text: the
+// header the Lua routine writes, the key file it reads and the algorithm it
+// uses must be the ones the Go reader expects (review 2026-12-22: the rspamd
+// signature had no test). TestFilterSignatureIsWhatTheFilterWrites pins the
+// computed value against a live rspamd; this pins the surrounding text.
+func TestRspamdSignatureContractMatchesTheReader(t *testing.T) {
+	conf, err := os.ReadFile("antispam/rspamd/milter_headers.conf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The reader's header name, internal/milter.SignatureHeader.
+	if !bytes.Contains(conf, []byte(`['X-SelfPost-Filter'] = sig`)) {
+		t.Error("the Lua routine does not write X-SelfPost-Filter as the Go reader expects")
+	}
+	// The key file FilterKey writes into data/antispam/ (FilterKeyFile =
+	// "filter.key"), which the compose fragment mounts read-only into the
+	// sidecar.
+	if !bytes.Contains(conf, []byte("io.open('/etc/rspamd/selfpost/filter.key'")) {
+		t.Error("the Lua routine does not read the key file the panel writes and mounts")
+	}
+	// The sidecar mounts the key directory and the config itself.
+	frag, err := os.ReadFile("antispam/docker-compose.antispam.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, mount := range []string{
+		"./antispam/rspamd/milter_headers.conf:/etc/rspamd/local.d/milter_headers.conf",
+		"./data/antispam:/etc/rspamd/selfpost",
+	} {
+		if !bytes.Contains(frag, []byte(mount)) {
+			t.Errorf("the antispam fragment does not mount %s", mount)
+		}
+	}
+}
