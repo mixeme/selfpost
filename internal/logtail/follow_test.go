@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
@@ -168,5 +169,34 @@ func TestFollowSecondRotationDropsThePreviousTail(t *testing.T) {
 	waitFor(t, func() bool { return contains(cs.snapshot(), "Q4|d@example.net|sent") })
 	if contains(cs.snapshot(), "QX|x@example.net|sent") {
 		t.Fatal("the previous rotated tail was still read after a second rotation")
+	}
+}
+
+// A line past maxLineBytes is consumed and dropped, not held: one endless line
+// costs a line of log, not growing memory, and the lines after it are read
+// normally (review 2026-12-22, the low findings, "Background processes").
+func TestFollowerDropsAnEndlessLine(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "mail.log")
+	long := strings.Repeat("x", maxLineBytes+4096)
+	if err := os.WriteFile(path, []byte(long+"\nafter\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	tr := &tracker{st: &captureStore{}, path: path, fp: "fp"}
+	f := &follower{path: path, tr: tr, flush: func() {}, handle: func(line string) { got = append(got, line) }}
+	if err := f.openAt(0, io.SeekStart); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { f.f.Close() }()
+
+	f.drainCurrent()
+	if f.pending != "" {
+		t.Errorf("pending holds %d bytes of a dropped line", len(f.pending))
+	}
+	if len(got) != 1 || got[0] != "after" {
+		t.Fatalf("handled = %#v, want the line after the long one alone", got)
+	}
+	if want := int64(len(long) + 1 + len("after\n")); f.readOffset() != want {
+		t.Errorf("offset = %d, want %d - the long line was not consumed whole", f.readOffset(), want)
 	}
 }

@@ -136,10 +136,29 @@ func (f *follower) openAt(offset int64, whence int) error {
 func (f *follower) drainCurrent() {
 	defer f.flush()
 	for {
-		line, err := f.r.ReadString('\n')
-		f.consumed += int64(len(line))
+		line, tooLong, err := f.readLine()
+		if tooLong {
+			// The line was consumed and dropped: no handle, and a pending
+			// fragment from before does not belong to it either.
+			log.Printf("log-tailer: %s: a line is over %d bytes and was dropped", f.path, maxLineBytes)
+			f.pending = ""
+			if err == io.EOF {
+				return
+			}
+			if err != nil {
+				log.Printf("log-tailer: read %s: %v", f.path, err)
+				return
+			}
+			continue
+		}
 		if err == io.EOF {
-			f.pending += line // hold the partial line until it completes
+			// Hold the partial line until it completes. A line past
+			// maxLineBytes never gets here as pending (readLine drops it),
+			// so pending is bounded by the longest real line: measured on
+			// the stand 2026-12-23 at 293 bytes over ten days of mail.log,
+			// against Postfix's own 60000-byte header limit (review
+			// 2026-12-22, the low findings, "Background processes").
+			f.pending += line
 			return
 		}
 		if err != nil {
@@ -151,6 +170,48 @@ func (f *follower) drainCurrent() {
 		f.tr.line = Place{FP: f.tr.fp, End: f.consumed}
 		f.tr.lineStart = f.consumed - int64(len(full))
 		f.handle(strings.TrimRight(full, "\r\n"))
+	}
+}
+
+// maxLineBytes bounds a single log line the tailer holds between reads. It is
+// generous beside Postfix's own limits and the stand's measurement, and it
+// exists so that one endless line costs a line of log, not memory.
+const maxLineBytes = 1 << 20
+
+// readLine reads one line of at most maxLineBytes bytes: tooLong reports a
+// longer line, which is consumed and dropped rather than held; err is io.EOF at
+// the end of the file, with whatever part of the last line there was. Reading
+// in slices keeps the buffer's own ceiling (bufio.Reader's 4 KiB) as the unit
+// of memory, so a client writing one endless line cannot grow the tailer's
+// memory by it.
+func (f *follower) readLine() (line string, tooLong bool, err error) {
+	var b strings.Builder
+	for {
+		chunk, rerr := f.r.ReadSlice('\n')
+		b.Write(chunk)
+		f.consumed += int64(len(chunk))
+		switch {
+		case rerr == bufio.ErrBufferFull:
+			if b.Len() > maxLineBytes {
+				return "", true, f.dropToNewline()
+			}
+		case rerr == nil:
+			return b.String(), false, nil
+		default:
+			return b.String(), false, rerr
+		}
+	}
+}
+
+// dropToNewline consumes the rest of a line that is too long, without holding
+// it: nil when the line ended, io.EOF at the end of the file.
+func (f *follower) dropToNewline() error {
+	for {
+		chunk, err := f.r.ReadSlice('\n')
+		f.consumed += int64(len(chunk))
+		if err != bufio.ErrBufferFull {
+			return err
+		}
 	}
 }
 

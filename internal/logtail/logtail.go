@@ -517,6 +517,17 @@ func resultsInLog(path string, rows []store.QueuedDelivery) []bool {
 				}
 			}
 		}
+		// A line longer than the scanner's 1 MiB ceiling stops the read
+		// (bufio.Scanner returns ErrTooLong, and everything after that line
+		// is unread): the rows whose result line sat in that remainder are
+		// not seen, so they are closed as unreported and the "missed" count
+		// stays short of them. Nothing can be done about the remainder -
+		// retrying would stop at the same line - but it must not pass
+		// silently (review 2026-12-22, the low findings, "Background
+		// processes").
+		if err := sc.Err(); err != nil {
+			log.Printf("log-tailer: reconcile: the result lines in %s were read only up to %d byte(s): %v", p, info.Size()-start, err)
+		}
 		f.Close()
 	}
 	return out
