@@ -5,6 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+## [2.16.27] - 2026-12-23
+No migration; schema 16.
+
+### Fixed
+
+- **The DMARC bootstrap's no-reload hook does not outlive its block**
+  (`ab47bde`): since the mail stack became one per process (`aa72463`), the
+  hook set for the bootstrap sat on the panel's own Postfix and was never
+  reset — every later rebuild wrote its map files but its reload went into
+  the hook, and Postfix kept reading maps it had not been told about. A
+  hosted report address answered `550 5.1.1 User unknown in relay recipient
+  table` until the panel restarted; v2.16.26's release e2e run failed its
+  `dmarc_report` step on both architectures. Measured by
+  `TestResetReloadHookPutsSupervisordBack`.
+
 ## [2.16.26] - 2026-12-23
 No migration; schema 16.
 

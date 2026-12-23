@@ -399,7 +399,7 @@ cat ./data/setup-token
 #### Fixed image tag
 
 `deploy/docker-compose.yml` pins an explicit version (`ghcr.io/mixeme/selfpost:X.Y.Z`),
-deliberately never `:latest`. The current pin is `2.16.26`. Every release
+deliberately never `:latest`. The current pin is `2.16.27`. Every release
 from `2.16.10` on is published on ghcr.io for `amd64` and `arm64`. Of the 2.x
 releases before it, `2.0.0` to `2.16.2` were never published, and `2.16.3` to
 `2.16.9` were removed from ghcr.io once `2.16.10` was out; build one of those
@@ -410,7 +410,7 @@ host nor on ghcr.io - or ghcr.io is out of reach - `docker compose up`
 builds it from the repository instead of failing (its `build:` section;
 Compose tries the pull first, and an image already on the host is used as it
 is, built or pulled). The default build context is the GitHub repository at
-the pinned tag, `https://github.com/mixeme/selfpost.git#v2.16.26`: BuildKit
+the pinned tag, `https://github.com/mixeme/selfpost.git#v2.16.27`: BuildKit
 clones it itself, nothing has to be put next to the compose file. The build
 stamps the image with the version in the compose file and the context's tag
 equals it, so the stamp and the code agree.
@@ -420,7 +420,7 @@ a host without GitHub access. Check the clone out at the pinned tag first:
 the stamp comes from the compose file, not from the clone's code.
 
 ```sh
-git -C /opt/selfpost fetch --tags && git -C /opt/selfpost checkout v2.16.26
+git -C /opt/selfpost fetch --tags && git -C /opt/selfpost checkout v2.16.27
 ```
 
 Using the compose file straight from a clone's `deploy/`? Set
@@ -429,8 +429,8 @@ Using the compose file straight from a clone's `deploy/`? Set
 To build by hand instead, under the pinned name:
 
 ```sh
-docker build -f build/Dockerfile --build-arg VERSION=2.16.26 \
-  -t ghcr.io/mixeme/selfpost:2.16.26 .
+docker build -f build/Dockerfile --build-arg VERSION=2.16.27 \
+  -t ghcr.io/mixeme/selfpost:2.16.27 .
 ```
 
 `VERSION` must equal the tag: it is the version the backup check compares
@@ -1188,7 +1188,7 @@ unless set — SelfPost sets them (Postfix 3.10.13, `src/smtpd/smtpd.c:775`,
 - `smtpd_client_auth_rate_limit` — `10 × RATE_LIMIT_MESSAGES_PER_IP`. A
   client that submits one message per connection authenticates once per
   message, so a ceiling at the message limit would refuse a working sender's
-  AUTH before its MAIL (measured by the e2e run of v2.16.26, which failed its
+  AUTH before its MAIL (measured by the e2e run of v2.16.27, which failed its
   level-1 step at `450 4.7.1 Error: too many AUTH commands` on the 50th
   attempt of 60); ten messages' worth of authentications in a window is still
   what only a credential-guessing client reaches.
