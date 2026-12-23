@@ -217,8 +217,15 @@ func isUniqueViolation(err error) bool {
 }
 
 // SetDomainDMARCAddress sets where the domain's aggregate reports go; "" means
-// no reports.
+// no reports. The address is trimmed and lower-cased here, at the one place
+// every path writes through - the form, the import, and a restore: the reader
+// that decides what Postfix accepts (dmarc.Service.AllowedRecipients) and the
+// panel's own comparison with the hosted address already work case-blind, so a
+// stored address in another case read as a different one in an export and came
+// back different from what the operator typed (review 2026-12-22, the low
+// findings, "HTTP layer": the domain import does not normalise dmarc_rua).
 func (s *Store) SetDomainDMARCAddress(id int64, rua string) error {
+	rua = strings.ToLower(strings.TrimSpace(rua))
 	res, err := s.db.Exec("UPDATE domains SET dmarc_rua = ? WHERE id = ?", rua, id)
 	if err != nil {
 		return fmt.Errorf("update domain dmarc rua: %w", err)

@@ -64,3 +64,22 @@ func TestDeletingAUserLeavesEveryDomainAddressAlone(t *testing.T) {
 		t.Errorf("no-reports domain after deleting the user = %q", got.DMARCRua)
 	}
 }
+
+// The report address is stored trimmed and lower-cased, whichever path wrote
+// it: the form, the import, a restore. The readers work case-blind already,
+// but an export carried the stored case back, so an import could bring an
+// address the operator never typed that way (review 2026-12-22, the low
+// findings, "HTTP layer").
+func TestDomainDMARCAddressIsNormalised(t *testing.T) {
+	st := openTestStore(t)
+	d, err := st.AddDomain("example.com", "sel")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetDomainDMARCAddress(d.ID, "  Reports@Hub.Example \n"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := st.GetDomain(d.ID); got.DMARCRua != "reports@hub.example" {
+		t.Fatalf("stored address = %q, want it trimmed and lower-cased", got.DMARCRua)
+	}
+}
