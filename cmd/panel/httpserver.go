@@ -164,6 +164,13 @@ func newHTTPServer(addr string, h http.Handler) *http.Server {
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      60 * time.Second,
 		IdleTimeout:       2 * time.Minute,
+		// The net/http default is 1 MiB of header. Every form the panel serves
+		// posts a handful of fields; the largest legal request is a domain
+		// import read from a file, whose size the handler bounds itself. A
+		// stranger with a megabyte of header got a slow parse and an
+		// Origin/Host line of that size into the log on a cross-origin
+		// refusal (review 2026-12-22, the low findings, "Authentication").
+		MaxHeaderBytes: 64 << 10,
 	}
 }
 

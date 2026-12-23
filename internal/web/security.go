@@ -96,10 +96,15 @@ func (s *Server) secure(next http.Handler) http.Handler {
 			// passHostHeader true by default) — but a proxy that rewrites Host turns
 			// every form submission into a 403, and without these two values
 			// side by side the symptom just looks like "the panel stopped
-			// saving anything".
+			// saving anything". Both are the requester's own bytes and are cut
+			// short: the header that carries them is bounded (MaxHeaderBytes,
+			// cmd/panel newHTTPServer), but a line of this log is still not
+			// where a header of it goes (review 2026-12-22, the low findings,
+			// "Authentication").
 			logf("panel: rejected %s %s: cross-origin request (Sec-Fetch-Site=%q Origin=%q Host=%q); "+
 				"if this was a legitimate request, check that the reverse proxy passes the original Host header through",
-				r.Method, auth.LoggedPath(r.URL.Path), r.Header.Get("Sec-Fetch-Site"), r.Header.Get("Origin"), r.Host)
+				r.Method, auth.LoggedPath(r.URL.Path), r.Header.Get("Sec-Fetch-Site"),
+				auth.LogBounded(r.Header.Get("Origin")), auth.LogBounded(r.Host))
 			http.Error(w, "cross-origin request rejected", http.StatusForbidden)
 			return
 		}

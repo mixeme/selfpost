@@ -1,9 +1,15 @@
 package web
 
 import (
+	"bytes"
+	"log"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"strings"
 	"testing"
+
+	"github.com/mixeme/selfpost/internal/web/auth"
 )
 
 // serveSecured runs one request through the security middleware and reports
@@ -150,5 +156,29 @@ func TestRejectedRequestKeepsSecurityHeaders(t *testing.T) {
 	}
 	if got := rec.Header().Get("Content-Security-Policy"); got != contentSecurityPolicy {
 		t.Errorf("Content-Security-Policy = %q on the 403 response, want the policy", got)
+	}
+}
+
+// The refusal line names Origin and Host, and both are the requester's own
+// bytes: a line of the log is not where a header of them goes. The values are
+// cut short (auth.LogBounded) — review 2026-12-22, the low findings,
+// "Authentication".
+func TestRejectedOriginLogBoundsTheHeaderValues(t *testing.T) {
+	long := strings.Repeat("x", 5000)
+	r := post("cross-site", "https://evil.example.net/"+long)
+	r.Host = long
+	var buf bytes.Buffer
+	log.SetOutput(&buf)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	rec := serveSecured(true, r)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("status = %d, want the cross-origin refusal", rec.Code)
+	}
+	line := buf.String()
+	if strings.Count(line, long) != 0 {
+		t.Errorf("the refusal line holds an unbounded header value:\n%.600s", line)
+	}
+	if !strings.Contains(line, auth.LogBounded("https://evil.example.net/"+long)) {
+		t.Errorf("the refusal line does not name the bounded Origin:\n%.600s", line)
 	}
 }

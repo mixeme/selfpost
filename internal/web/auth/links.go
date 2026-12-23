@@ -481,3 +481,17 @@ func LoggedPath(p string) string {
 	}
 	return p
 }
+
+// LogBounded cuts a header value the log names to what a line can hold: the
+// value is the requester's own bytes, and the origin-check refusal names
+// Origin and Host before anything about the request is judged. The ceiling is
+// generous beside every real origin and beside what a browser sends (review
+// 2026-12-22, the low findings, "Authentication": Origin and Host are logged
+// without a bound).
+func LogBounded(v string) string {
+	const max = 128
+	if len(v) <= max {
+		return v
+	}
+	return v[:max] + "…"
+}
