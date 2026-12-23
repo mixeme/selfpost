@@ -2,7 +2,7 @@
 
 **Status:** a working tracker of extensions to the product boundary
 ([product.md](product.md),
-[.cursor/rules/agent-rules.mdc](../.cursor/rules/agent-rules.mdc)), each taken
+[agent-rules.mdc](agent-rules.mdc)), each taken
 up only after explicit agreement. Items marked `candidate` need an OK before
 any code is written; detailed design, when an item needs it, lives in
 [plans/](plans/). A shipped item leaves this file: what it did is in

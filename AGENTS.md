@@ -35,7 +35,7 @@ His standing rule (2026-10-14/15): «Продолжай без моего да. 
   not decide something, a finding contradicts it, or a step would go outside
   it — deleting server data, touching published images, and the like.
 - Outside an agreed plan, no commits without an explicit instruction
-  ([.cursor/rules/agent-rules.mdc](.cursor/rules/agent-rules.mdc)).
+  ([docs/agent-rules.mdc](docs/agent-rules.mdc)).
 
 ## Reports
 
@@ -63,7 +63,7 @@ answers «почему» in two lines; a "not planned" list is not a parking lot
 - A visual change is mockup-first: edit only the mockup, commit `design: …`,
   show the rendered result and get his explicit ok before the implementation
   commit — CI's `design-first` enforces the separation. The contract is
-  [.cursor/rules/panel-design.mdc](.cursor/rules/panel-design.mdc); a missing
+  [docs/panel-design.mdc](docs/panel-design.mdc); a missing
   component, state or layout means stop and ask, never approximate.
 - Never edit a guard (`check.py`, `outlines.json`, `legacy_pages.txt`, guard
   tests) to make work pass. When his own dated decision changed the design or

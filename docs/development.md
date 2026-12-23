@@ -40,7 +40,7 @@ tidied away later:
 - `Co-Authored-By: Claude <model>` trailers stay in commit messages, including
   the ~140 commits that predate v1.0.
 - The model routing table below is public, in a file the README links to.
-- [.cursor/rules/agent-rules.mdc](../.cursor/rules/agent-rules.mdc) ships in
+- [docs/agent-rules.mdc](../docs/agent-rules.mdc) ships in
   the repository.
 - Process notes written for an agent — "after a context reset, pick an item
   marked `agreed`" in [roadmap.md](roadmap.md) — stay as they are.
@@ -151,7 +151,7 @@ The project is **AGPL-3.0** ([LICENSE](../LICENSE)). Copyright holder and
 third-party notices: [NOTICE](../NOTICE). The tree does not use per-file
 `SPDX-License-Identifier` headers; AGPL-3.0 does not require them. New Go
 dependencies must be permissive or GPL-family (see
-[.cursor/rules/agent-rules.mdc](../.cursor/rules/agent-rules.mdc)).
+[docs/agent-rules.mdc](agent-rules.mdc)).
 
 ### Main module (`go.mod`)
 
