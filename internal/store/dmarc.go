@@ -249,17 +249,26 @@ func (s *Store) CountDMARCReports(domain string) (int, error) {
 	return n, nil
 }
 
-// IncrDMARCParseFailures bumps the failure counter in settings.
+// IncrDMARCParseFailures bumps the failure counter in settings, in one
+// statement: the counter is read and written as a whole by the ingest worker
+// and by the panel's own reading of it, and the read-then-write pair this used
+// to be lost an increment whenever the two overlapped (review 2026-12-22, the
+// low findings; L22 of audit-2026-10-12).
+//
+// CAST(NULLIF(value, ”) AS INTEGER) keeps a non-numeric or empty value from
+// failing the upsert: it counts as 0 and the row becomes 1, which is what the
+// old %d-into-0 scan did.
 func (s *Store) IncrDMARCParseFailures() error {
-	raw, err := s.GetSetting(DMARCParseFailuresKey)
+	_, err := s.db.Exec(
+		`INSERT INTO settings (key, value) VALUES (?, '1')
+		 ON CONFLICT(key) DO UPDATE
+		    SET value = CAST(CAST(NULLIF(settings.value, '') AS INTEGER) + 1 AS TEXT)`,
+		DMARCParseFailuresKey,
+	)
 	if err != nil {
-		return err
+		return fmt.Errorf("count a dmarc parse failure: %w", err)
 	}
-	n := 0
-	if raw != "" {
-		fmt.Sscanf(raw, "%d", &n)
-	}
-	return s.SetSetting(DMARCParseFailuresKey, fmt.Sprintf("%d", n+1))
+	return nil
 }
 
 // DMARCReportScope is whose reports a listing may return: every domain's

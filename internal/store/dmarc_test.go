@@ -3,7 +3,9 @@ package store
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -242,5 +244,51 @@ func TestDeletingADomainDeletesItsReports(t *testing.T) {
 	}
 	if err := st.DeleteDomain(gone.ID); err != ErrDomainNotFound {
 		t.Errorf("deleting it again = %v, want ErrDomainNotFound", err)
+	}
+}
+
+// The parse-failure counter is one statement, so two ingest workers
+// incrementing it at once lose nothing. Before this it was a read followed by
+// a write, and one of the two increments went missing (review 2026-12-22, the
+// low findings; L22 of audit 2026-10-12).
+func TestIncrDMARCParseFailuresLosesNoIncrement(t *testing.T) {
+	st := openTestStore(t)
+	const n = 20
+	var wg sync.WaitGroup
+	for i := 0; i < n; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := st.IncrDMARCParseFailures(); err != nil {
+				t.Error(err)
+			}
+		}()
+	}
+	wg.Wait()
+	raw, err := st.GetSetting(DMARCParseFailuresKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if raw != strconv.Itoa(n) {
+		t.Fatalf("after %d increments the counter reads %q, want %d", n, raw, n)
+	}
+
+	// A first increment on no row writes 1, and a value that is not a number
+	// counts as 0 rather than failing the upsert.
+	st2 := openTestStore(t)
+	if err := st2.IncrDMARCParseFailures(); err != nil {
+		t.Fatal(err)
+	}
+	if raw, _ := st2.GetSetting(DMARCParseFailuresKey); raw != "1" {
+		t.Fatalf("the first increment = %q, want 1", raw)
+	}
+	if err := st2.SetSetting(DMARCParseFailuresKey, "junk"); err != nil {
+		t.Fatal(err)
+	}
+	if err := st2.IncrDMARCParseFailures(); err != nil {
+		t.Fatalf("an increment over a non-numeric value: %v", err)
+	}
+	if raw, _ := st2.GetSetting(DMARCParseFailuresKey); raw != "1" {
+		t.Fatalf("a non-numeric value counted as %q, want 1", raw)
 	}
 }
