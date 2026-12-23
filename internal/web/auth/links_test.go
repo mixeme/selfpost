@@ -331,3 +331,28 @@ func TestResetLinksPauseForADayAfterFive(t *testing.T) {
 		}
 	}
 }
+
+// The pages a token reaches are not for any cache: the reset form and the
+// confirmation button post a secret back to the link's path, so both are
+// served no-store (review 2026-12-22, the low findings, "Authentication").
+func TestTokenPagesAreNoStore(t *testing.T) {
+	m, ml := linkModule(t, true)
+	token := askReset(t, m, ml)
+	if page := get(m.HandleResetLink, "/login/reset/"+token); page.Header().Get("Cache-Control") != "no-store" {
+		t.Errorf("the reset link's page Cache-Control = %q, want no-store", page.Header().Get("Cache-Control"))
+	}
+
+	u, _ := m.store.GetUserByUsername("admin")
+	if err := m.SendConfirmation(u); err != nil {
+		t.Fatal(err)
+	}
+	got, ok := ml.next(t)
+	if !ok {
+		t.Fatal("no confirmation mail")
+	}
+	confirmToken := confirmLinkRe.FindStringSubmatch(got.body)[1]
+	session := mustCreate(t, m.sessions, "admin")
+	if page := getAs(m.HandleConfirm, "/confirm/"+confirmToken, session); page.Header().Get("Cache-Control") != "no-store" {
+		t.Errorf("the confirmation page Cache-Control = %q, want no-store", page.Header().Get("Cache-Control"))
+	}
+}

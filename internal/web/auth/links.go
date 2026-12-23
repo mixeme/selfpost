@@ -292,6 +292,7 @@ func (m *Module) HandleResetLink(w http.ResponseWriter, r *http.Request) {
 			dead()
 			return
 		}
+		noStore(w)
 		m.view.Render(w, http.StatusOK, "login-reset-set", view.NewResetSet(m.cfg.Hostname, u.Username, token, ""))
 	case http.MethodPost:
 		m.setPasswordFromLink(w, r, token, dead)
@@ -323,6 +324,7 @@ func (m *Module) setPasswordFromLink(w http.ResponseWriter, r *http.Request, tok
 		return
 	}
 	fail := func(status int, msg string) {
+		noStore(w)
 		m.view.Render(w, status, "login-reset-set", view.NewResetSet(m.cfg.Hostname, u.Username, token, msg))
 	}
 	limitForm(w, r)
@@ -405,6 +407,7 @@ func (m *Module) HandleConfirm(w http.ResponseWriter, r *http.Request) {
 			signIn(w)
 			return
 		}
+		noStore(w)
 		m.view.Render(w, http.StatusOK, "confirm-email", view.NewConfirm(m.cfg.Hostname, u.Username, u.Email, token))
 	case http.MethodPost:
 		// Looked at first and taken only for its own account's session, so

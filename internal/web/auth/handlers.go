@@ -250,7 +250,18 @@ func (m *Module) HandleSetup(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// noStore keeps a page that carries a token out of every HTTP cache (RFC 9111
+// § 5.2.2.5): the setup form, the password a reset link sets and the
+// confirmation button all post a secret back to their own link's path, and a
+// browser or proxy that kept the page would keep the token with it. The pages
+// the handlers below render without a token - sign-in and its refusals, a
+// dead link - need nothing: there is nothing to replay from them.
+func noStore(w http.ResponseWriter) {
+	w.Header().Set("Cache-Control", "no-store")
+}
+
 func (m *Module) renderSetupForm(w http.ResponseWriter, status int, token, formErr string) {
+	noStore(w)
 	m.view.Render(w, status, "setup", view.NewSetup(token, formErr))
 }
 
