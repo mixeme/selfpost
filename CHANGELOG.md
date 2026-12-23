@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+## [2.16.26] - 2026-12-23
+No migration; schema 16.
+
+### Fixed
+
+- **The AUTH anvil ceiling is ten times the message limit, not equal to it**
+  (`ffae690`): a client that submits one message per connection
+  authenticates once per message, so an AUTH ceiling at the message limit
+  refused a working sender's AUTH before its MAIL — v2.16.25's release e2e
+  run failed its level-1 step at `450 4.7.1 Error: too many AUTH commands`
+  on the 50th attempt of 60, both architectures. The AUTH ceiling was set
+  with the whole 2adcbb4 change, whose first version this was.
+
 ## [2.16.25] - 2026-12-23
 No migration; schema 16.
 
