@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+## [2.16.25] - 2026-12-23
+No migration; schema 16.
+
+### Fixed
+
+- **The release e2e gate passes again** (`f20f6dc`): v2.16.24's run
+  (51305384546) failed its `add_domain` step on both architectures because the
+  e2e scraper pinned the copy field's attribute order, and the accessibility
+  pass had moved `aria-label` after `value`. The scraper reads the whole tag
+  now; no panel code changed.
+
 ## [2.16.24] - 2026-12-23
 Migrations 0015 and 0016; schema 16.
 

@@ -21,7 +21,7 @@
 
 services:
   selfpost:
-    image: ghcr.io/mixeme/selfpost:2.16.24
+    image: ghcr.io/mixeme/selfpost:2.16.25
     # When the image is neither here nor on ghcr.io (or ghcr.io is out of
     # reach), Compose builds it from the repository at the tag above: the
     # default context is the GitHub URL with #vX.Y.Z (BuildKit clones it; the
@@ -30,10 +30,10 @@ services:
     # a host without GitHub access. An image present here, or pulled, is used
     # as it is. VERSION must equal the tag above.
     build:
-      context: "${SELFPOST_SOURCE:-https://github.com/mixeme/selfpost.git#v2.16.24}"
+      context: "${SELFPOST_SOURCE:-https://github.com/mixeme/selfpost.git#v2.16.25}"
       dockerfile: build/Dockerfile
       args:
-        VERSION: 2.16.24
+        VERSION: 2.16.25
     restart: unless-stopped
     # Docker's default stop grace is 10 s, and supervisord's own stop wait is
     # 10 s too (supervisor's default stopwaitsecs), while the panel plans up to
