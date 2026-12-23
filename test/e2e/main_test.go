@@ -116,17 +116,32 @@ type scenario struct {
 func TestE2E(t *testing.T) {
 	sc := &scenario{}
 
-	// Ordered scenario: each step needs state from earlier ones. A failed
-	// subtest must stop the rest — otherwise sc.panel stays nil and the next
-	// step panics, masking the real failure (as seen on the v1.0.0 release CI).
-	run := func(name string, fn func(*testing.T)) {
-		if t.Failed() {
-			return
+	// Ordered scenario, in three phases. Phase one sets the scenario state up
+	// (sc.panel, the domain, the application): a failure there leaves the rest
+	// without what they read, so the later phase-one steps are skipped with
+	// the failure named. Phases two and three change the installation — a
+	// restore, then the port-25 features, then another time zone — and must
+	// run in order; a failure inside a phase still lets the rest of that
+	// phase run, and the next phase starts only from its predecessor's green
+	// (review 2026-12-22, the low findings, "Tests": the ordered run hid every
+	// check after the first failure).
+	//
+	// needsState marks a step that reads sc: it runs unless an earlier step
+	// failed and left that state incomplete. The steps that read nothing of
+	// the scenario (the startup checks, the image stamp, the certificate
+	// arrivals) run regardless — they are what tells a failing release why
+	// the stand itself is broken, which is the information the ordered run
+	// hid behind its first failure (review 2026-12-22, the low findings,
+	// "Tests").
+	failed := func() bool { return t.Failed() }
+	run := func(needsState bool, name string, fn func(*testing.T)) {
+		if needsState && failed() {
+			t.Skip("an earlier step's failure left the scenario state incomplete")
 		}
 		t.Run(name, fn)
 	}
 
-	run("startup_processes_running", func(t *testing.T) {
+	run(false, "startup_processes_running", func(t *testing.T) {
 		if err := checkSupervisorProcesses(h); err != nil {
 			t.Fatal(err)
 		}
@@ -163,7 +178,7 @@ func TestE2E(t *testing.T) {
 	// the footer, -version and the backup/restore version check all read this
 	// stamp. Release images were once stamped "e2e" because this stand rebuilt
 	// them with its own VERSION (audit 2026-10-12, H1).
-	run("image_stamped_with_version", func(t *testing.T) {
+	run(false, "image_stamped_with_version", func(t *testing.T) {
 		want := expectedVersion()
 		for _, bin := range []string{"panel", "selfpost-backup"} {
 			out, err := h.execIn("selfpost", bin, "-version")
@@ -176,19 +191,19 @@ func TestE2E(t *testing.T) {
 		}
 	})
 
-	run("renewed_certificate_picked_up", func(t *testing.T) {
+	run(false, "renewed_certificate_picked_up", func(t *testing.T) {
 		if err := checkCertRenewalPickedUp(h); err != nil {
 			t.Fatal(err)
 		}
 	})
 
-	run("certificate_arriving_after_start_picked_up", func(t *testing.T) {
+	run(false, "certificate_arriving_after_start_picked_up", func(t *testing.T) {
 		if err := checkCertArrivingAfterStart(h); err != nil {
 			t.Fatal(err)
 		}
 	})
 
-	run("setup_and_login", func(t *testing.T) {
+	run(true, "setup_and_login", func(t *testing.T) {
 		token, err := readSetupToken(h)
 		if err != nil {
 			t.Fatalf("read setup token: %v", err)
@@ -206,14 +221,14 @@ func TestE2E(t *testing.T) {
 		sc.panel = p
 	})
 
-	run("health_shows_what_is_served", func(t *testing.T) {
+	run(true, "health_shows_what_is_served", func(t *testing.T) {
 		testHealthShowsWhatIsServed(t, sc)
 	})
-	run("form_post_with_the_browsers_origin", func(t *testing.T) {
+	run(true, "form_post_with_the_browsers_origin", func(t *testing.T) {
 		testFormPostWithTheBrowsersOrigin(t, sc)
 	})
 
-	run("inbound_ui_absent_when_disabled", func(t *testing.T) {
+	run(true, "inbound_ui_absent_when_disabled", func(t *testing.T) {
 		resp, body, err := sc.panel.get("/overview")
 		if err != nil {
 			t.Fatal(err)
@@ -236,7 +251,7 @@ func TestE2E(t *testing.T) {
 	// The panel runs postqueue as its own user. That works only while the queue's
 	// public/ directory belongs to Postfix's setgid group, which the entrypoint
 	// has to restore after its recursive chown of the queue tree.
-	run("queue_readable_by_the_panel", func(t *testing.T) {
+	run(true, "queue_readable_by_the_panel", func(t *testing.T) {
 		resp, body, err := sc.panel.get("/outbound/queue")
 		if err != nil {
 			t.Fatal(err)
@@ -252,7 +267,7 @@ func TestE2E(t *testing.T) {
 		}
 	})
 
-	run("add_domain_and_publish_dkim", func(t *testing.T) {
+	run(true, "add_domain_and_publish_dkim", func(t *testing.T) {
 		id, err := sc.panel.addDomain(senderDomain)
 		if err != nil {
 			t.Fatalf("add domain: %v", err)
@@ -278,7 +293,7 @@ func TestE2E(t *testing.T) {
 		sc.zoneRecords = records
 	})
 
-	run("add_application", func(t *testing.T) {
+	run(true, "add_application", func(t *testing.T) {
 		login, password, err := sc.panel.addApplication(sc.domainID, "app1", "wildcard", "")
 		if err != nil {
 			t.Fatalf("add application: %v", err)
@@ -289,7 +304,7 @@ func TestE2E(t *testing.T) {
 		sc.appLogin, sc.appPassword = login, password
 	})
 
-	run("send_verify_dkim_and_status", func(t *testing.T) {
+	run(true, "send_verify_dkim_and_status", func(t *testing.T) {
 		token := uniqueToken("positive")
 		res := attemptSend(sendAttempt{
 			authLogin: sc.appLogin, authPassword: sc.appPassword,
@@ -337,116 +352,116 @@ func TestE2E(t *testing.T) {
 		sc.deliveryPage = page
 	})
 
-	run("signature_over_awkward_headers", func(t *testing.T) {
+	run(true, "signature_over_awkward_headers", func(t *testing.T) {
 		testSignatureOverAwkwardHeaders(t, sc)
 	})
-	run("notifications_set_up", func(t *testing.T) {
+	run(true, "notifications_set_up", func(t *testing.T) {
 		testNotificationsSetUp(t, sc)
 	})
-	run("negative_level2_ratelimit_via_panel", func(t *testing.T) {
+	run(true, "negative_level2_ratelimit_via_panel", func(t *testing.T) {
 		testLevel2RateLimit(t, sc)
 	})
-	run("rate_limit_refusal_is_notified", func(t *testing.T) {
+	run(true, "rate_limit_refusal_is_notified", func(t *testing.T) {
 		testRateLimitRefusalIsNotified(t, sc)
 	})
-	run("domain_limit_not_reserved_by_a_stranger", func(t *testing.T) {
+	run(true, "domain_limit_not_reserved_by_a_stranger", func(t *testing.T) {
 		testDomainLimitNotReservedByAStranger(t, sc)
 	})
-	run("negative_sender_login_mismatch", func(t *testing.T) {
+	run(true, "negative_sender_login_mismatch", func(t *testing.T) {
 		testSenderLoginMismatch(t, sc)
 	})
-	run("negative_no_auth_rejected", func(t *testing.T) {
+	run(true, "negative_no_auth_rejected", func(t *testing.T) {
 		testNoAuthRejected(t, sc)
 	})
-	run("negative_foreign_relay_rejected", func(t *testing.T) {
+	run(true, "negative_foreign_relay_rejected", func(t *testing.T) {
 		testForeignRelayRejected(t, sc)
 	})
-	run("sender_check_holds_the_from_line", func(t *testing.T) {
+	run(true, "sender_check_holds_the_from_line", func(t *testing.T) {
 		testSenderCheck(t, sc)
 	})
-	run("sender_check_holds_the_sender_line", func(t *testing.T) {
+	run(true, "sender_check_holds_the_sender_line", func(t *testing.T) {
 		testSenderLine(t, sc)
 	})
-	run("passed_from_lines_signed_for_their_domain_only", func(t *testing.T) {
+	run(true, "passed_from_lines_signed_for_their_domain_only", func(t *testing.T) {
 		testSignedForItsDomainOnly(t, sc)
 	})
-	run("refusals_show_postfixs_line", func(t *testing.T) {
+	run(true, "refusals_show_postfixs_line", func(t *testing.T) {
 		testRefusalsShowPostfixsLine(t, sc)
 	})
-	run("refusal_recovered_from_the_log", func(t *testing.T) {
+	run(true, "refusal_recovered_from_the_log", func(t *testing.T) {
 		testRefusalRecoveredFromTheLog(t, sc)
 	})
-	run("login_in_other_capitals_does_not_authenticate", func(t *testing.T) {
+	run(true, "login_in_other_capitals_does_not_authenticate", func(t *testing.T) {
 		testLoginCaseMatters(t, sc)
 	})
-	run("panel_down_defers_mail", func(t *testing.T) {
+	run(true, "panel_down_defers_mail", func(t *testing.T) {
 		testPanelDownDefersMail(t, sc)
 	})
-	run("panel_hung_mid_message_is_counted", func(t *testing.T) {
+	run(true, "panel_hung_mid_message_is_counted", func(t *testing.T) {
 		testPanelHungMidMessage(t, sc)
 	})
-	run("session_survives_restart", func(t *testing.T) {
+	run(true, "session_survives_restart", func(t *testing.T) {
 		testSessionSurvivesRestart(t, sc)
 	})
-	run("sasldb_changed_by_rename", func(t *testing.T) {
+	run(true, "sasldb_changed_by_rename", func(t *testing.T) {
 		testSASLDBChangedByRename(t, sc)
 	})
-	run("supervision_stops_postfix_and_gives_up", func(t *testing.T) {
+	run(true, "supervision_stops_postfix_and_gives_up", func(t *testing.T) {
 		testSupervision(t, sc)
 	})
-	run("negative_level1_ratelimit", func(t *testing.T) {
+	run(true, "negative_level1_ratelimit", func(t *testing.T) {
 		testLevel1RateLimit(t, sc)
 	})
 	// Rotates mail.log, so it comes after the steps that read what they need
 	// from the current file.
-	run("delivery_log_survives_rotation", func(t *testing.T) {
+	run(true, "delivery_log_survives_rotation", func(t *testing.T) {
 		testDeliveryLogSurvivesRotation(t, sc)
 	})
 
 	// From here on the installation is no longer the one the run started: it
 	// is restored from its own backup, then switched to accept mail on port 25.
-	run("recipients_as_postfix_logs_them", func(t *testing.T) {
+	run(true, "recipients_as_postfix_logs_them", func(t *testing.T) {
 		testRecipientsAsPostfixLogsThem(t, sc)
 	})
-	run("address_literal_is_not_local", func(t *testing.T) {
+	run(true, "address_literal_is_not_local", func(t *testing.T) {
 		testAddressLiteralIsNotLocal(t, sc)
 	})
-	run("expired_message_is_closed", func(t *testing.T) {
+	run(true, "expired_message_is_closed", func(t *testing.T) {
 		testExpiredMessageIsClosed(t, sc)
 	})
-	run("test_message_reaches_the_sink", func(t *testing.T) {
+	run(true, "test_message_reaches_the_sink", func(t *testing.T) {
 		testTestMessage(t, sc)
 	})
-	run("full_backup_restore", func(t *testing.T) {
+	run(true, "full_backup_restore", func(t *testing.T) {
 		testFullBackupRestore(t, sc)
 	})
-	run("certbot_layout_followed", func(t *testing.T) {
+	run(true, "certbot_layout_followed", func(t *testing.T) {
 		testCertbotLayout(t, sc)
 	})
-	run("enable_port25_features", func(t *testing.T) {
+	run(true, "enable_port25_features", func(t *testing.T) {
 		testEnablePort25Features(t, sc)
 	})
-	run("dmarc_report_reaches_the_panel", func(t *testing.T) {
+	run(true, "dmarc_report_reaches_the_panel", func(t *testing.T) {
 		testDMARCReportReachesThePanel(t, sc)
 	})
-	run("dmarc_junk_is_dropped", func(t *testing.T) {
+	run(true, "dmarc_junk_is_dropped", func(t *testing.T) {
 		testDMARCJunkIsDropped(t, sc)
 	})
-	run("inbound_relay_delivers_and_refuses", func(t *testing.T) {
+	run(true, "inbound_relay_delivers_and_refuses", func(t *testing.T) {
 		testInboundRelay(t, sc)
 	})
-	run("inbound_bare_newline_is_one_message", func(t *testing.T) {
+	run(true, "inbound_bare_newline_is_one_message", func(t *testing.T) {
 		testInboundBareNewline(t, sc)
 	})
-	run("inbound_upstream_verified_tls", func(t *testing.T) {
+	run(true, "inbound_upstream_verified_tls", func(t *testing.T) {
 		testVerifiedUpstreamTLS(t, sc)
 	})
 	// After every step that uses adminPassword: the reset sets another.
-	run("password_reset_by_e_mail", func(t *testing.T) {
+	run(true, "password_reset_by_e_mail", func(t *testing.T) {
 		testPasswordReset(t, sc)
 	})
 	// Last: it recreates the container in another zone.
-	run("time_zone_is_the_containers", func(t *testing.T) {
+	run(true, "time_zone_is_the_containers", func(t *testing.T) {
 		testTimeZone(t, sc)
 	})
 }
