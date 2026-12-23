@@ -177,6 +177,31 @@ func TestEncryptionPasswordFloor(t *testing.T) {
 	}
 }
 
+// A file named .spbk is the encrypted envelope; with no password it would hold
+// the plain tar under a name a restore reads as encrypted, so it is refused
+// rather than written (review 2026-12-22, the low findings, "Secrets and
+// supply chain").
+func TestAPlainBackupNamedSpbkIsRefused(t *testing.T) {
+	seedProject(t)
+	out := filepath.Join(t.TempDir(), "backup.spbk")
+	err := run(out, "")
+	if err == nil || !strings.Contains(err.Error(), "needs a password") {
+		t.Fatalf("a plain backup named .spbk = %v, want refused", err)
+	}
+	if _, statErr := os.Stat(out); !os.IsNotExist(statErr) {
+		t.Errorf("the refused backup wrote %s", out)
+	}
+
+	// The name's case does not matter, and .tar.gz with no password is what
+	// the CLI always wrote.
+	if err := run(filepath.Join(t.TempDir(), "BACKUP.SPBK"), ""); err == nil {
+		t.Error("an upper-case .SPBK name was accepted without a password")
+	}
+	if err := run(filepath.Join(t.TempDir(), "backup.tar.gz"), ""); err != nil {
+		t.Errorf("a plain .tar.gz without a password: %v", err)
+	}
+}
+
 // A wrong SELFPOST_DB_PATH makes no backup and no database (audit
 // 2026-10-12, M3).
 func TestBackupOfAMissingDatabaseIsRefused(t *testing.T) {

@@ -84,6 +84,14 @@ func run(outPath, password string) error {
 			return err
 		}
 	}
+	// A file named .spbk is the encrypted envelope (the guide's table, "File
+	// in the archive"); with no password it would silently hold the plain
+	// tar under that name, and a restore would read it as encrypted (review
+	// 2026-12-22, the low findings, "Secrets and supply chain"). A plain
+	// backup is named .tar.gz or written to stdout.
+	if password == "" && strings.EqualFold(filepath.Ext(outPath), ".spbk") {
+		return fmt.Errorf("a backup named %s needs a password (set %s or use -password-file); a plain one is .tar.gz", outPath, passwordEnv)
+	}
 
 	w, err := openOutput(outPath)
 	if err != nil {

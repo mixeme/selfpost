@@ -120,9 +120,14 @@ func (o *Keys) ExportKey(domainName, selector string) ([]byte, error) {
 	return pem.EncodeToMemory(block), nil
 }
 
-// The sizes of an imported DKIM key ImportKey takes.
+// The sizes of an imported DKIM key ImportKey takes. The minimum is the one
+// generation uses (dkimKeyBits, 2048): RFC 8301 § 3.2 still asks only for
+// 1024, but a 1024-bit RSA key is within reach of factoring today, and a
+// domain imported with one would be signed weaker than every key this panel
+// generates (review 2026-12-22, the low findings, "Secrets and supply
+// chain"). A key the operator outgrew is re-imported at 2048, not kept.
 const (
-	MinImportKeyBits = 1024
+	MinImportKeyBits = 2048
 	MaxImportKeyBits = 4096
 )
 
@@ -145,8 +150,10 @@ func (o *Keys) ImportKey(domainName, selector string, pemKey []byte) error {
 		return fmt.Errorf("import dkim key for %s: %w", domainName, err)
 	}
 	// Within what receivers verify and what signing can afford: RFC 8301 §
-	// 3.2 asks for at least 1024 bits, and a key far above 4096 makes every
-	// signature of the domain cost seconds (security audit 2026-10-17, W4).
+	// 3.2's floor is 1024 bits, but the panel's own keys are 2048
+	// (dkimKeyBits), and a key far above 4096 makes every signature of the
+	// domain cost seconds (security audit 2026-10-17, W4; review 2026-12-22
+	// raised the import floor to match the generation).
 	if bits := key.N.BitLen(); bits < MinImportKeyBits || bits > MaxImportKeyBits {
 		return fmt.Errorf("import dkim key for %s: a %d-bit key; SelfPost signs with keys of %d to %d bits", domainName, bits, MinImportKeyBits, MaxImportKeyBits)
 	}

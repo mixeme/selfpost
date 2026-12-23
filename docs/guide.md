@@ -1514,7 +1514,7 @@ the file is unrecoverable, which is the entire point.
 the password field appears (driven by the file extension in the browser; the
 server also detects the envelope by its magic bytes). A plain `.json` export
 needs no password. An import is refused, and says why, for a DKIM key outside
-1024-4096 bits, more than 500 applications, a domain named as the server
+2048-4096 bits, more than 500 applications, a domain named as the server
 itself (its key signs the panel's own mail), and a report address on the
 server's name other than the domain's own hosted one.
 
@@ -1555,7 +1555,9 @@ umask 077
 SELFPOST_BACKUP_PASSWORD="$PW" docker exec -e SELFPOST_BACKUP_PASSWORD <container> selfpost-backup > backup.spbk
 ```
 
-With no password set, the CLI keeps writing the plain `.tar.gz` it always has.
+With no password set, the CLI keeps writing the plain `.tar.gz` it always has —
+but a file it writes with `-o` and names `.spbk` is refused, not written plain under
+that name: `.spbk` is the encrypted envelope, and a restore reads it as one.
 
 ### Inbound relay
 

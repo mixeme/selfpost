@@ -201,15 +201,16 @@ func TestImportRollsBackOnAppFailure(t *testing.T) {
 }
 
 // An imported key over 4096 bits is refused (security audit 2026-10-17,
-// W4): every signature of the domain would cost seconds. One under 1024 is
-// refused by the parser already.
+// W4): every signature of the domain would cost seconds. One under 2048 is
+// refused too — the import floor is the generation's 2048, not RFC 8301's
+// 1024 (review 2026-12-22, the low findings).
 func TestImportKeyRefusesAnOversizedKey(t *testing.T) {
 	pemKey, err := os.ReadFile(filepath.Join("..", "..", "testdata", "rsa-4104.pem"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	err = NewKeys(t.TempDir()).ImportKey("example.com", "sel", pemKey)
-	if err == nil || !strings.Contains(err.Error(), "a 4104-bit key; SelfPost signs with keys of 1024 to 4096 bits") {
+	if err == nil || !strings.Contains(err.Error(), "a 4104-bit key; SelfPost signs with keys of 2048 to 4096 bits") {
 		t.Errorf("a 4104-bit key: %v", err)
 	}
 }
