@@ -1,12 +1,14 @@
 #!/bin/sh
-# base-packages.sh: compare the Debian packages the mail path runs on with
-# what debian:trixie-slim would install today (security audit 2026-10-17,
-# I5). The image installs without pinning, and published tags are never
-# rebuilt, so a security update of postfix, Cyrus SASL, OpenSSL or Berkeley
-# DB reaches operators only with the next release. This fails when one of
-# them has moved past the version the last release was built with - the
-# table between the base-package-versions markers in docs/development.md -
-# as the nudge to cut a patch release (and then to update the table).
+# base-packages.sh: compare the Debian packages the image runs on with what
+# debian:trixie-slim would install today (security audit 2026-10-17, I5; the
+# review 2026-12-22 added supervisor, logrotate, libsasl2-modules, db-util and
+# ca-certificates to the watch). The image installs without pinning, and
+# published tags are never rebuilt, so a security update of postfix, Cyrus
+# SASL, OpenSSL, Berkeley DB, supervisor or logrotate reaches operators only
+# with the next release. This fails when one of them has moved past the
+# version the last release was built with - the table between the
+# base-package-versions markers in docs/development.md - as the nudge to cut
+# a patch release (and then to update the table).
 #
 # Run by .github/workflows/base-packages.yml every week; needs docker.
 set -eu

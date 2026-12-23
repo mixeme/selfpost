@@ -259,11 +259,16 @@ release. Cutting a release updates this table from the image
 |---|---|
 | `postfix` | `3.10.13-0+deb13u1` |
 | `libsasl2-2` | `2.1.28+dfsg1-9` |
+| `libsasl2-modules` | `2.1.28+dfsg1-9` |
 | `libsasl2-modules-db` | `2.1.28+dfsg1-9` |
 | `sasl2-bin` | `2.1.28+dfsg1-9` |
-| `openssl` | `3.5.7-1~deb13u3` |
-| `libssl3t64` | `3.5.7-1~deb13u3` |
+| `openssl` | `3.5.10-1~deb13u1` |
+| `libssl3t64` | `3.5.10-1~deb13u1` |
 | `libdb5.3t64` | `5.3.28+dfsg2-9` |
+| `supervisor` | `4.2.5-3` |
+| `logrotate` | `3.22.0-1` |
+| `db-util` | `5.3.4` |
+| `ca-certificates` | `20250419+deb13u1` |
 <!-- /base-package-versions -->
 
 A document instead of source: its URL and section. Where neither answers the
