@@ -267,13 +267,16 @@ func (c *panelClient) applicationID(domainID, login string) (string, error) {
 // LABEL</label>" followed by its read-only input or textarea (the panel's
 // copy_field partial, internal/web/view/templates/components.html) — from a
 // rendered panel page. It is deliberately anchored to the label text rather
-// than position, so it survives unrelated template reordering. html/template's
-// escaper is conservative about which characters it entity-encodes — a DKIM
-// value's base64 "+" comes back as "&#43;" — so the match is HTML-unescaped
-// before returning.
+// than position, so it survives unrelated template reordering — and it does
+// not pin the input's attribute order, because attributes have moved before
+// (the a11y pass of 2026-12-23 added aria-label after value, and the pinned
+// order stopped matching: review 2026-12-22 run, e2e add_domain gate).
+// html/template's escaper is conservative about which characters it
+// entity-encodes — a DKIM value's base64 "+" comes back as "&#43;" — so the
+// match is HTML-unescaped before returning.
 func extractCodeRow(body, label string) (string, bool) {
 	pattern := `<label class="label">` + regexp.QuoteMeta(label) + `</label>\s*<div class="field has-addons"><div class="control is-expanded">` +
-		`(?:<input class="input" readonly value="([^"]*)"(?: data-secret)?>|<textarea class="textarea" rows="\d+" readonly(?: data-secret)?>([^<]*)</textarea>)`
+		`(?:<input class="input" readonly([^>]*)>|<textarea class="textarea" rows="\d+"(?:[^>]*)>([^<]*)</textarea>)`
 	m := regexp.MustCompile(pattern).FindStringSubmatch(body)
 	if m == nil {
 		return "", false
@@ -281,6 +284,14 @@ func extractCodeRow(body, label string) (string, bool) {
 	value := m[1]
 	if value == "" {
 		value = m[2]
+	} else {
+		// The input carries its value as an attribute among others:
+		// value="..." with the data-secret flag possibly after it.
+		vm := regexp.MustCompile(`value="([^"]*)"`).FindStringSubmatch(m[1])
+		if vm == nil {
+			return "", false
+		}
+		value = vm[1]
 	}
 	return html.UnescapeString(strings.TrimSpace(value)), true
 }
