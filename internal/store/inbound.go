@@ -34,16 +34,23 @@ var ErrInboundDomainNotFound = errors.New("inbound domain not found")
 // operator saves an upstream; map generation skips those rows so mail is never
 // accepted with nowhere to send it. RecipientCount is populated by listing
 // queries; Recipients is populated by Get.
+//
+// InboundAntispamMilter / InboundAntispamAction are the per-domain spam filter
+// override: empty milter means "use the instance-wide default
+// (INBOUND_ANTISPAM_MILTER / ACTION)", otherwise the milter and what Postfix
+// does while the filter is down apply to this domain only (owner, 2026-12-24).
 type InboundDomain struct {
-	ID             int64
-	Name           string
-	RecipientMode  string
-	Host           string
-	Port           int
-	TLSMode        string
-	CreatedAt      time.Time
-	RecipientCount int
-	Recipients     []string
+	ID                    int64
+	Name                  string
+	RecipientMode         string
+	Host                  string
+	Port                  int
+	TLSMode               string
+	InboundAntispamMilter string
+	InboundAntispamAction string
+	CreatedAt             time.Time
+	RecipientCount        int
+	Recipients            []string
 }
 
 // AddInboundDomain inserts a new inbound domain with a default transport
@@ -59,7 +66,7 @@ func (s *Store) AddInboundDomain(name string) (InboundDomain, error) {
 	defer tx.Rollback()
 
 	res, err := tx.Exec(
-		"INSERT INTO inbound_domains (name, recipient_mode, created_at) VALUES (?, ?, ?)",
+		"INSERT INTO inbound_domains (name, recipient_mode, created_at, inbound_antispam_milter, inbound_antispam_action) VALUES (?, ?, ?, NULL, NULL)",
 		name, RecipientModeList, now.Format(time.RFC3339),
 	)
 	if err != nil {
@@ -97,6 +104,7 @@ func (s *Store) ListInboundDomains() ([]InboundDomain, error) {
 	rows, err := s.db.Query(`
 		SELECT d.id, d.name, d.recipient_mode, d.created_at,
 		       t.host, t.port, t.tls_mode,
+		       d.inbound_antispam_milter, d.inbound_antispam_action,
 		       (SELECT COUNT(*) FROM inbound_recipients r WHERE r.inbound_domain_id = d.id)
 		FROM inbound_domains d
 		INNER JOIN inbound_transports t ON t.inbound_domain_id = d.id
@@ -124,6 +132,7 @@ func (s *Store) ListInboundDomainsForUser(userID int64) ([]InboundDomain, error)
 	rows, err := s.db.Query(`
 		SELECT d.id, d.name, d.recipient_mode, d.created_at,
 		       t.host, t.port, t.tls_mode,
+		       d.inbound_antispam_milter, d.inbound_antispam_action,
 		       (SELECT COUNT(*) FROM inbound_recipients r WHERE r.inbound_domain_id = d.id)
 		FROM inbound_domains d
 		INNER JOIN inbound_transports t ON t.inbound_domain_id = d.id
@@ -152,6 +161,7 @@ func (s *Store) GetInboundDomain(id int64) (InboundDomain, error) {
 	row := s.db.QueryRow(`
 		SELECT d.id, d.name, d.recipient_mode, d.created_at,
 		       t.host, t.port, t.tls_mode,
+		       d.inbound_antispam_milter, d.inbound_antispam_action,
 		       (SELECT COUNT(*) FROM inbound_recipients r WHERE r.inbound_domain_id = d.id)
 		FROM inbound_domains d
 		INNER JOIN inbound_transports t ON t.inbound_domain_id = d.id
@@ -230,6 +240,26 @@ func (s *Store) UpdateInboundRecipients(id int64, mode string, addresses []strin
 	return nil
 }
 
+// UpdateInboundAntispam sets the per-domain spam filter override. Empty milter
+// means "use the instance-wide default" (INBOUND_ANTISPAM_MILTER / ACTION).
+func (s *Store) UpdateInboundAntispam(id int64, milter, action string) error {
+	res, err := s.db.Exec(
+		"UPDATE inbound_domains SET inbound_antispam_milter = ?, inbound_antispam_action = ? WHERE id = ?",
+		milter, action, id,
+	)
+	if err != nil {
+		return fmt.Errorf("update inbound domain antispam: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("update inbound domain antispam rows: %w", err)
+	}
+	if n == 0 {
+		return ErrInboundDomainNotFound
+	}
+	return nil
+}
+
 // DeleteInboundDomain removes an inbound domain and its transport/recipients
 // (ON DELETE CASCADE). Returns ErrInboundDomainNotFound if no such row existed.
 func (s *Store) DeleteInboundDomain(id int64) error {
@@ -274,7 +304,7 @@ func scanInboundDomain(r scanRow) (InboundDomain, error) {
 	)
 	if err := r.Scan(
 		&d.ID, &d.Name, &d.RecipientMode, &createdAt,
-		&d.Host, &d.Port, &d.TLSMode, &d.RecipientCount,
+		&d.Host, &d.Port, &d.TLSMode, &d.InboundAntispamMilter, &d.InboundAntispamAction, &d.RecipientCount,
 	); err != nil {
 		return InboundDomain{}, err
 	}

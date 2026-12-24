@@ -3,6 +3,7 @@ package handlers
 import (
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"strconv"
 	"sync"
@@ -198,6 +199,60 @@ type inboundDetailView struct {
 	FormErr      string
 	TransportErr string
 	RecipientErr string
+	AntispamErr  string
+}
+
+// HandleInboundAntispam saves the per-domain spam filter override: the milter
+// and what Postfix does while it is down, for this domain only. Empty milter
+// means the instance-wide default (INBOUND_ANTISPAM_MILTER / ACTION).
+func (h *Handlers) HandleInboundAntispam(w http.ResponseWriter, r *http.Request) {
+	d, ok := h.requireInboundDomain(w, r)
+	if !ok {
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		h.renderInboundDetail(w, r, http.StatusBadRequest, d, inboundDetailView{AntispamErr: "Invalid form submission."})
+		return
+	}
+	milter := strings.TrimSpace(r.PostFormValue("antispam_milter"))
+	action := r.PostFormValue("antispam_action")
+	if action != "accept" && action != "tempfail" {
+		action = "accept"
+	}
+	if milter != "" {
+		// The same shape INBOUND_ANTISPAM_MILTER accepts, checked by
+		// build/postfix-config.sh: inet:host:port or unix:/path, no other
+		// characters, and an action of accept or tempfail.
+		valid := false
+		switch {
+		case strings.HasPrefix(milter, "inet:"):
+			rest := strings.TrimPrefix(milter, "inet:")
+			host, port, err := net.SplitHostPort(rest)
+			if err == nil && host != "" && port != "" {
+				valid = true
+			}
+		case strings.HasPrefix(milter, "unix:/"):
+			valid = !strings.ContainsAny(milter, " \t\r\n")
+		}
+		if !valid {
+			h.renderInboundDetail(w, r, http.StatusBadRequest, d, inboundDetailView{
+				AntispamErr: "The filter address must be inet:host:port or unix:/path.",
+			})
+			return
+		}
+	}
+	if err := h.inbound.SetAntispam(d.ID, milter, action); err != nil {
+		if errors.Is(err, store.ErrInboundDomainNotFound) {
+			http.NotFound(w, r)
+			return
+		}
+		logf("panel: inbound: save antispam of %s: %v", d.Name, err)
+		h.renderInboundDetail(w, r, http.StatusInternalServerError, d, inboundDetailView{
+			AntispamErr: "Could not save the filter setting. Check the logs and try again.",
+		})
+		return
+	}
+	http.Redirect(w, r, fmt.Sprintf("/inbound/domains/%d?antispam=1", d.ID), http.StatusSeeOther)
 }
 
 func (h *Handlers) renderInboundDetail(w http.ResponseWriter, r *http.Request, status int, d store.InboundDomain, extra inboundDetailView) {
@@ -217,8 +272,8 @@ func (h *Handlers) renderInboundDetail(w http.ResponseWriter, r *http.Request, s
 		WithMX(h.cfg.Hostname, view.DNSCheck{Status: string(mx.Status), Detail: mx.Detail, Found: mx.Records}).
 		WithChecked(checked).
 		WithLog(view.InLogHref(view.InLogFilter{Domain: d.Name}, 1)).
-		WithFilter(on, milter, action).
-		WithResult(inboundFlash(r), firstNonEmpty(extra.FormErr, extra.TransportErr, extra.RecipientErr))
+		WithFilter(on, milter, action, d.InboundAntispamMilter, d.InboundAntispamAction).
+		WithResult(inboundFlash(r), firstNonEmpty(extra.FormErr, extra.TransportErr, extra.RecipientErr, extra.AntispamErr))
 	h.view.Render(w, status, "in-domain", page)
 }
 

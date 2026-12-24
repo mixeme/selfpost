@@ -376,9 +376,20 @@ func (p *InDomain) WithMX(hostname string, c DNSCheck) *InDomain {
 // (INBOUND_ANTISPAM_MILTER) and action what Postfix does while it is down
 // ("accept", "tempfail" or "" when that is not known). The box says only that;
 // the address is the global role's, and so is the name of the variable.
-func (p *InDomain) WithFilter(on bool, milter, action string) *InDomain {
+// domainMilter/domainAction are the per-domain override (migration 0017): a
+// domain may use a different milter and action than the instance default.
+func (p *InDomain) WithFilter(on bool, milter, action, domainMilter, domainAction string) *InDomain {
 	p.filterOn = on
 	p.Filter.End = Rich(filterTag(on))
+	// The effective filter: the domain's own milter when set, else the default.
+	effMilter := milter
+	if domainMilter != "" {
+		effMilter = domainMilter
+	}
+	effAction := action
+	if domainAction != "" {
+		effAction = domainAction
+	}
 	if !on {
 		if p.IsGlobal {
 			p.FilterText = Rich("Mail for this domain is passed to the upstream unfiltered; turning the filter on is a server setting (",
@@ -389,10 +400,14 @@ func (p *InDomain) WithFilter(on bool, milter, action string) *InDomain {
 		return p
 	}
 	p.FilterFacts = []Fact{{Label: "Applies to", Value: Plain("Every inbound domain of this server")}}
-	if p.IsGlobal && milter != "" {
-		p.FilterFacts = append(p.FilterFacts, Fact{Label: "Filter", Value: Plain(milter), Mono: true})
+	if p.IsGlobal && effMilter != "" {
+		p.FilterFacts = append(p.FilterFacts, Fact{Label: "Filter", Value: Plain(effMilter), Mono: true})
 	}
-	switch action {
+	// The per-domain override, shown when it differs from the instance default.
+	if domainMilter != "" || domainAction != "" {
+		p.FilterFacts = append(p.FilterFacts, Fact{Label: "Per-domain override", Value: Plain("This domain uses " + effMilter + ", action " + effAction)})
+	}
+	switch effAction {
 	case "accept":
 		p.FilterFacts = append(p.FilterFacts, Fact{Label: "If the filter is down", Value: Plain("Mail is accepted unfiltered")})
 	case "tempfail":
