@@ -113,28 +113,6 @@
                   <div class="field has-addons"><div class="control is-expanded"><input class="input" readonly value="10 mail.example.org."></div><div class="control"><button type="button" class="button"><i class="ti ti-copy"></i>Copy</button></div></div></div>
               </details>
             </div>
-          </div>
-          <div class="column is-6">
-            <div class="box" id="upstream">
-              <div class="sp-box-head"><span class="sp-no">02</span><h2>Upstream</h2><div class="sp-end">Not a mailbox</div><a class="sp-help" href="help.html#upstream" title="Host, port and TLS"><i class="ti ti-help-circle"></i></a></div>
-              <div class="sp-box-body">
-                <form class="sp-form" method="post" action="#">
-                  <div class="sp-row">
-                    <div class="field"><label class="label" for="host">Host</label><div class="control"><input class="input sp-mono" id="host" name="host" value="mx.internal" autocomplete="off" spellcheck="false" required></div></div>
-                    <div class="field"><label class="label" for="port">Port</label><div class="control"><input class="input sp-mono" id="port" name="port" inputmode="numeric" value="25" required></div></div>
-                  </div>
-                  <div class="field"><label class="label" for="tls">TLS to upstream</label>
-                    <div class="control"><div class="select is-fullwidth"><select id="tls" name="tls_mode"><option>Opportunistic</option><option>Required</option><option selected>Verified</option><option>Off</option></select></div></div>
-                    <p class="help">Required encrypts the hop without checking who answers. Verified also checks the upstream's certificate: issued by a trusted authority for the host above, which is then given by name.</p></div>
-                  <button type="submit" class="button is-primary">Save upstream</button>
-                </form>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="columns">
-          <div class="column is-6">
             <div class="box" id="recipients">
               <div class="sp-box-head"><span class="sp-no">03</span><h2>Valid recipients</h2><a class="sp-help" href="help.html#recipients" title="Listed addresses or any address"><i class="ti ti-help-circle"></i></a></div>
               <div class="sp-box-body">
@@ -153,6 +131,21 @@ security@lists.example.org</textarea></div>
             </div>
           </div>
           <div class="column is-6">
+            <div class="box" id="upstream">
+              <div class="sp-box-head"><span class="sp-no">02</span><h2>Upstream</h2><div class="sp-end">Not a mailbox</div><a class="sp-help" href="help.html#upstream" title="Host, port and TLS"><i class="ti ti-help-circle"></i></a></div>
+              <div class="sp-box-body">
+                <form class="sp-form" method="post" action="#">
+                  <div class="sp-row">
+                    <div class="field"><label class="label" for="host">Host</label><div class="control"><input class="input sp-mono" id="host" name="host" value="mx.internal" autocomplete="off" spellcheck="false" required></div></div>
+                    <div class="field"><label class="label" for="port">Port</label><div class="control"><input class="input sp-mono" id="port" name="port" inputmode="numeric" value="25" required></div></div>
+                  </div>
+                  <div class="field"><label class="label" for="tls">TLS to upstream</label>
+                    <div class="control"><div class="select is-fullwidth"><select id="tls" name="tls_mode"><option>Opportunistic</option><option>Required</option><option selected>Verified</option><option>Off</option></select></div></div>
+                    <p class="help">Required encrypts the hop without checking who answers. Verified also checks the upstream's certificate: issued by a trusted authority for the host above, which is then given by name.</p></div>
+                  <button type="submit" class="button is-primary">Save upstream</button>
+                </form>
+              </div>
+            </div>
             <div class="box" id="filter">
               <div class="sp-box-head"><span class="sp-no">04</span><h2>Spam filter</h2><div class="sp-end"><span class="tag is-success is-light">on</span></div><a class="sp-help" href="help.html#filter" title="This domain's spam filtering"><i class="ti ti-help-circle"></i></a></div>
               <div class="sp-box-body">
@@ -160,10 +153,10 @@ security@lists.example.org</textarea></div>
                 <form class="sp-form" method="post" action="#">
                   <div class="field"><label class="label" for="antispam">Spam filter for this domain</label>
                     <div class="control"><div class="select is-fullwidth"><select id="antispam" name="antispam">
-                      <option selected>As on the server</option>
-                      <option>Passed to the upstream unfiltered</option>
+                      <option selected>On</option>
+                      <option>Off</option>
                     </select></div></div>
-                    <p class="help">The filter itself is a server setting — its engine and its down behaviour are shown on <a href="in-domains.html">Inbound domains</a>.</p></div>
+                    <p class="help">Off passes this domain's mail to the upstream unfiltered. The filter itself is a server setting — its engine and its down behaviour are shown on <a href="in-domains.html">Inbound domains</a>.</p></div>
                   <button type="submit" class="button is-primary">Save spam filter</button>
                 </form>
               </div>
