@@ -19,7 +19,23 @@ Settled and drawn here (design commit `7b8da36`):
 - The server's filter facts stay box 03 of Inbound domains; the Help topic
   speaks of a switch now.
 
-Open: the owner's ok on these frames. Nothing is implemented yet.
+Open (round 5, the owner's question 2026-12-24: «Можем сделать on/off
+переключателем, а не выпадающим меню с кнопкой сохранить?»): yes — the
+control itself submits, so one click saves and no Save button is needed.
+Because a state change must be a native HTML POST with no script required,
+the control is a submit, not a JS hook. Two honest shapes are drawn:
+
+- **Вариант 1 — switch** (`mockup-in-domain-filter-v1-switch.png`): a
+  sliding toggle that is itself the submit (aria-pressed; the click posts
+  the target state). Bulma ships no switch, so it becomes a new `sp-switch`
+  component of the kit — the design commit adds it to theme.css and the
+  components page, the implementation copies the rule into `panel.css`.
+  The knob/track look in the frame is a proposal.
+- **Вариант 2 — segmented** (`mockup-in-domain-filter-v2-segmented.png`):
+  two joined submit buttons On | Off (`buttons has-addons`, already in the
+  vocabulary), one click each. Nothing new enters the kit.
+
+Both keep the state sentence and the help line. Nothing is implemented yet.
 
 ## The frames
 
@@ -29,6 +45,8 @@ Open: the owner's ok on these frames. Nothing is implemented yet.
 | `mockup-in-domain-filter-box.png` | Card 04 alone: On state | see `hashes.txt` |
 | `mockup-in-domain-filter-select.png` | The card with its dropdown contents shown: On and Off | see `hashes.txt` |
 | `mockup-in-domain-filter-off.png` | The Off state: tag `off`, the unfiltered sentence, the switch off | see `hashes.txt` |
+| `mockup-in-domain-filter-v1-switch.png` | **Вариант 1** — the sliding switch that saves on click | see `hashes.txt` |
+| `mockup-in-domain-filter-v2-segmented.png` | **Вариант 2** — the joined On \| Off buttons that save on click | see `hashes.txt` |
 | `mockup-in-domains-variant1.png` | Inbound domains with box 03 *Spam filter* — the server's facts (round 2, unchanged) | see `hashes.txt` |
 
 `hashes.txt` beside this file carries the SHA-256 of every frame PNG.
