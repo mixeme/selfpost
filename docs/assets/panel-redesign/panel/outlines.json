@@ -167,7 +167,8 @@
  "in-domains": [
   "head",
   "box[Add a domain]:body",
-  "box[Domains]:table"
+  "box[Domains]:table",
+  "box[Spam filter]:body"
  ],
  "in-filter-lists": [
   "head",
