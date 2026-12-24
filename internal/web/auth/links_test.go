@@ -241,20 +241,9 @@ func TestConfirmLink(t *testing.T) {
 		t.Errorf("the confirmation mail names the account:\n%s", got.body)
 	}
 	path := "/confirm/" + confirmLinkRe.FindStringSubmatch(got.body)[1]
-	// Without a session, or with another account's, the link asks to sign in
-	// and is not used up.
-	mustCreate(t, m.sessions, "other")
-	other := mustCreate(t, m.sessions, "other")
-	for name, session := range map[string]string{"no session": "", "another account": other} {
-		if rec := getAs(m.HandleConfirm, path, session); rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), `href="/login"`) {
-			t.Errorf("%s: GET %d", name, rec.Code)
-		}
-		if rec := postAs(m.HandleConfirm, path, session); rec.Code != http.StatusForbidden {
-			t.Errorf("%s: POST %d", name, rec.Code)
-		}
-	}
-	session := mustCreate(t, m.sessions, "admin")
-	page := getAs(m.HandleConfirm, path, session)
+	// The token in the link is what proves the mailbox: it opens and works on
+	// any browser, with no session at all (owner, 2026-12-24).
+	page := get(m.HandleConfirm, path)
 	if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), `action="`+path+`"`) ||
 		!strings.Contains(page.Body.String(), "admin@example.org") {
 		t.Fatalf("the link's page: %d\n%s", page.Code, page.Body.String())
@@ -262,13 +251,13 @@ func TestConfirmLink(t *testing.T) {
 	if u, _ = m.store.GetUser(u.ID); !u.EmailConfirmed.IsZero() {
 		t.Fatal("opening the link confirmed the address")
 	}
-	if rec := postAs(m.HandleConfirm, path, session); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "E-mail confirmed") {
+	if rec := postAs(m.HandleConfirm, path, ""); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "E-mail confirmed") {
 		t.Fatalf("confirm: %d\n%s", rec.Code, rec.Body.String())
 	}
 	if u, _ = m.store.GetUser(u.ID); u.EmailConfirmed.IsZero() {
 		t.Fatal("the button did not confirm the address")
 	}
-	if rec := postAs(m.HandleConfirm, path, session); rec.Code != http.StatusNotFound {
+	if rec := postAs(m.HandleConfirm, path, ""); rec.Code != http.StatusNotFound {
 		t.Errorf("the link worked twice: %d", rec.Code)
 	}
 }

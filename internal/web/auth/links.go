@@ -385,42 +385,28 @@ func (m *Module) HandleConfirm(w http.ResponseWriter, r *http.Request) {
 		p.Error = msg
 		m.view.Render(w, http.StatusNotFound, "confirm-email", p)
 	}
-	signIn := func(w http.ResponseWriter) {
-		p := view.NewConfirm(m.cfg.Hostname, "", "", "")
-		p.Error = "Sign in to the account in this browser, then open the link again."
-		p.SignIn = true
-		m.view.Render(w, http.StatusForbidden, "confirm-email", p)
-	}
-	switch r.Method {
-	case http.MethodGet:
-		l, err := m.store.PeekUserLink(hashToken(token), store.LinkConfirm, time.Now())
-		if err != nil {
-			dead(deadLink + " Send a new one from Account.")
-			return
-		}
-		u, err := m.store.GetUser(l.UserID)
-		if err != nil || u.Email != l.Email {
-			dead("The account's e-mail has changed since this link was sent.")
-			return
-		}
-		if !m.signedInAs(r, l.UserID) {
-			signIn(w)
-			return
-		}
-		noStore(w)
-		m.view.Render(w, http.StatusOK, "confirm-email", view.NewConfirm(m.cfg.Hostname, u.Username, u.Email, token))
-	case http.MethodPost:
-		// Looked at first and taken only for its own account's session, so
-		// a stranger's press does not use the link up.
-		l, err := m.store.PeekUserLink(hashToken(token), store.LinkConfirm, time.Now())
-		if err != nil {
-			dead(deadLink + " Send a new one from Account.")
-			return
-		}
-		if !m.signedInAs(r, l.UserID) {
-			signIn(w)
-			return
-		}
+switch r.Method {
+		case http.MethodGet:
+			l, err := m.store.PeekUserLink(hashToken(token), store.LinkConfirm, time.Now())
+			if err != nil {
+				dead(deadLink + " Send a new one from Account.")
+				return
+			}
+			u, err := m.store.GetUser(l.UserID)
+			if err != nil || u.Email != l.Email {
+				dead("The account's e-mail has changed since this link was sent.")
+				return
+			}
+			noStore(w)
+			m.view.Render(w, http.StatusOK, "confirm-email", view.NewConfirm(m.cfg.Hostname, u.Username, u.Email, token))
+		case http.MethodPost:
+			// Looked at first and taken only for its own account's session, so
+			// a stranger's press does not use the link up.
+			l, err := m.store.PeekUserLink(hashToken(token), store.LinkConfirm, time.Now())
+			if err != nil {
+				dead(deadLink + " Send a new one from Account.")
+				return
+			}
 		if l, err = m.store.TakeUserLink(hashToken(token), store.LinkConfirm, time.Now()); err != nil {
 			dead(deadLink + " Send a new one from Account.")
 			return
