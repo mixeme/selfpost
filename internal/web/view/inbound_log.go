@@ -150,6 +150,7 @@ func NewInLog(m Meta, retentionDays int, domains []string, filter InLogFilter) *
 			},
 		}},
 		Empty:  EmptyState{Icon: "ti-list-details", Text: Plain("No messages logged yet.")},
+		Foot:   Foot{ID: "in-log-foot"},
 		filter: filter,
 	}
 	if filter.active() {
@@ -266,7 +267,6 @@ func senderAction(decision, engine, from string) *Anchor {
 // the foot under it is swapped out of band (data-poll replaces the table).
 func (p *InLog) Fragment() *InLog {
 	p.Foot.OOB = true
-	p.Messages.OOB = true
 	return p
 }
 

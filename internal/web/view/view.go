@@ -57,7 +57,7 @@ var pageFiles = map[string][]string{
 	"in-domains":          {"templates/in_domains.html"},
 	"in-domain":           {"templates/in_domain.html"},
 	"in-domain-delete":    {"templates/in_domain_delete.html"},
-	"in-log":              {"templates/in_log.html"},
+	"in-log":              {"templates/in_log.html", "templates/in_log_rows.html"},
 	"in-queue":            {"templates/in_queue.html", "templates/queue_body.html"},
 	"in-filter-lists":     {"templates/in_filter_lists.html"},
 	"out-log":             {"templates/out_log.html", "templates/out_log_rows.html"},
@@ -72,6 +72,7 @@ var pageFiles = map[string][]string{
 // fragmentFiles maps a fragment name (also its {{define}} block name) to its
 // template file, for standalone rendering by the HTMX polling endpoints.
 var fragmentFiles = map[string]string{
+	"in_log_rows":      "templates/in_log_rows.html",
 	"out_log_rows":     "templates/out_log_rows.html",
 	"queue_body":       "templates/queue_body.html",
 	"system_log_body":  "templates/system_log_body.html",

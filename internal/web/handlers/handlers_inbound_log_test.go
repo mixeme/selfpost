@@ -105,10 +105,44 @@ func TestInboundLogForTheGlobalRole(t *testing.T) {
 	if strings.Index(body, `Quarantined`) > strings.Index(body, `Hello B`) || strings.Index(body, `Hello B`) > strings.Index(body, `Hello A`) {
 		t.Error("the rows are not newest first")
 	}
-	// It does not poll: the one hx-get is the filter's, which swaps the box.
-	lacks(t, "log", body, `data-poll`)
-	if strings.Count(body, `hx-get`) != 1 {
-		t.Errorf("log has %d hx-get, want the filter's alone", strings.Count(body, `hx-get`))
+	// It polls its rows (owner, 2026-12-24: log pages poll by default): the
+	// second hx-get is the table's fragment for the same filters and page.
+	has(t, "log", body, `id="in-log-rows" data-poll`,
+		`hx-get="/inbound/log/fragment" hx-swap="outerHTML"`)
+	if strings.Count(body, `hx-get`) != 2 {
+		t.Errorf("log has %d hx-get, want the filter's and the table's", strings.Count(body, `hx-get`))
+	}
+}
+
+// The fragment answers with the markup the page holds for the same region, so
+// the first poll changes nothing a person sees: the table, byte for byte, and
+// the foot, which only gains the attribute that swaps it into place by its id.
+func TestInboundLogFragmentIsTheRegionOfThePage(t *testing.T) {
+	s := newInboundLogStand(t)
+	page := s.get(s.h.HandleInboundLog, "/inbound/log", globalPrincipal).Body.String()
+	fragment := s.get(s.h.HandleInboundLogRows, "/inbound/log/fragment", globalPrincipal).Body.String()
+
+	// from the table's container to the end of the foot
+	start := strings.Index(page, `<div class="table-container" id="in-log-rows"`)
+	foot := strings.Index(page, `<div class="sp-box-foot"`)
+	if start < 0 || foot < start {
+		t.Fatalf("no polled region in:\n%s", page)
+	}
+	end := strings.Index(page[foot:], "</div>")
+	region := page[start : foot+end+len("</div>")]
+
+	if !strings.Contains(fragment, `id="in-log-foot" hx-swap-oob="true"`) {
+		t.Errorf("the fragment's foot is not marked to be swapped in by its id:\n%s", fragment)
+	}
+	swapped := strings.Replace(fragment, ` hx-swap-oob="true"`, "", 1)
+	if swapped != region {
+		t.Errorf("the fragment is not the page's polled region\npage:\n%s\nfragment:\n%s", region, fragment)
+	}
+	has(t, "region", region, `data-poll`, `hx-swap="outerHTML"`,
+		`hx-get="/inbound/log/fragment"`)
+	lacks(t, "fragment", fragment, `<select`, `<form`)
+	if strings.Contains(page, "hx-swap-oob") {
+		t.Errorf("the page itself marks its foot out of band:\n%s", page)
 	}
 }
 

@@ -304,6 +304,7 @@ func (s *Server) muxes() (public, authed *http.ServeMux) {
 		// keep the global role's check (requireInboundGlobal) and answer 404
 		// to the rest.
 		authed.HandleFunc("GET /inbound/log", h.HandleInboundLog)
+		authed.HandleFunc("GET /inbound/log/fragment", h.HandleInboundLogRows)
 		authed.HandleFunc("GET /inbound/queue", h.HandleInboundQueue)
 		authed.HandleFunc("GET /inbound/queue/fragment", h.HandleInboundQueueBody)
 		authed.HandleFunc("GET /inbound/filter-lists", h.HandleFilterLists)

@@ -17,6 +17,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   (schema 18), which is the next step of the same work.
 - **A confirmation link needs no session** — the link in the mail proves the
   mailbox on its own, so it opens and works in any browser or device.
+- **The Inbound log refreshes itself** — like the Outbound log and the other
+  log pages (the owner's rule of 2026-12-24: log pages poll by default), its
+  table re-asks the fragment every few seconds with the filters and the page
+  in force, and the page count under the rows follows.
 
 ## [2.16.28] - 2026-12-23
 No migration; schema 16.

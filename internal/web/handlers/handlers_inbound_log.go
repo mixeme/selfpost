@@ -29,15 +29,44 @@ const logDay = "2006-01-02"
 // domains a domain administrator may read are decided here, before the query
 // runs - the dropdown only offers them.
 func (h *Handlers) HandleInboundLog(w http.ResponseWriter, r *http.Request) {
-	p, ok := h.requireInbound(w, r)
-	if !ok {
+	if _, ok := h.requireInbound(w, r); !ok {
 		return
 	}
-	assigned, err := h.assignedInboundDomains(p)
+	out, err := h.inboundLogPage(r)
 	if err != nil {
 		logf("panel: inbound log: %v", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
+	}
+	h.view.Render(w, http.StatusOK, "in-log", out)
+}
+
+// HandleInboundLogRows serves the HTMX polling fragment for the Inbound log
+// (the owner's rule of 2026-12-24: log pages poll by default): the table, and
+// the foot under it for the page to swap in.
+func (h *Handlers) HandleInboundLogRows(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requireInbound(w, r); !ok {
+		return
+	}
+	out, err := h.inboundLogPage(r)
+	if err != nil {
+		logf("panel: inbound log rows: %v", err)
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	h.view.RenderFragment(w, http.StatusOK, "in_log_rows", out.Fragment())
+}
+
+// inboundLogPage builds the Inbound log's data from the query: the filters it
+// offers and the rows of the page asked for.
+func (h *Handlers) inboundLogPage(r *http.Request) (*view.InLog, error) {
+	p, ok := h.principal(r)
+	if !ok {
+		return nil, errors.New("no principal")
+	}
+	assigned, err := h.assignedInboundDomains(p)
+	if err != nil {
+		return nil, err
 	}
 	names := make([]string, 0, len(assigned))
 	ids := make([]int64, 0, len(assigned))
@@ -73,9 +102,7 @@ func (h *Handlers) HandleInboundLog(w http.ResponseWriter, r *http.Request) {
 
 	total, err := h.store.CountInboundSpam(query)
 	if err != nil {
-		logf("panel: inbound log: %v", err)
-		http.Error(w, "internal error", http.StatusInternalServerError)
-		return
+		return nil, err
 	}
 	lastPage := 1
 	if total > 0 {
@@ -84,9 +111,7 @@ func (h *Handlers) HandleInboundLog(w http.ResponseWriter, r *http.Request) {
 	page := min(parsePage(q.Get("p")), lastPage)
 	rows, err := h.store.QueryInboundSpam(query, inboundLogPageSize, (page-1)*inboundLogPageSize)
 	if err != nil {
-		logf("panel: inbound log: %v", err)
-		http.Error(w, "internal error", http.StatusInternalServerError)
-		return
+		return nil, err
 	}
 
 	out := view.NewInLog(h.shellMeta(r), h.inboundSpamLogRetentionDays(), names, form)
@@ -98,7 +123,7 @@ func (h *Handlers) HandleInboundLog(w http.ResponseWriter, r *http.Request) {
 			Upstream: row.Upstream, UpstreamRelay: row.UpstreamRelay, UpstreamReply: row.UpstreamReply, UpstreamAt: row.UpstreamAt,
 		})
 	}
-	h.view.Render(w, http.StatusOK, "in-log", out.WithRows(table, page, lastPage))
+	return out.WithRows(table, page, lastPage), nil
 }
 
 // inboundSpamLogRetentionDays returns the effective inbound journal retention

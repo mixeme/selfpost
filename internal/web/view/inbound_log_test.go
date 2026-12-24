@@ -49,10 +49,15 @@ func TestInLogShowsTheRowsAndTheirFilters(t *testing.T) {
 		`Page 1 of 38`, `<a href="/inbound/log?from=2026-09-14&amp;p=2&amp;to=2026-09-21">Older →</a>`,
 		`A decision opens its reason, an upstream result its last reply · Allow / Deny sender opens <a href="/inbound/filter-lists">Filter lists</a> with the entry filled in`,
 	)
-	// It does not poll: the one hx-get is the filter's, which swaps the box.
-	pageLacks(t, "Inbound log", out, `← Newer`, `data-poll`, `<th>Why</th>`)
-	if strings.Count(out, `hx-get`) != 1 {
-		t.Errorf("Inbound log has %d hx-get, want the filter's alone", strings.Count(out, `hx-get`))
+	// It polls its rows (owner, 2026-12-24: log pages poll by default): the
+	// second hx-get is the table's fragment, carrying the filters and the page
+	// in force, and the foot is only marked out of band in the fragment.
+	pageHas(t, "Inbound log", out,
+		`<div class="table-container" id="in-log-rows" data-poll hx-get="/inbound/log/fragment?from=2026-09-14&amp;to=2026-09-21" hx-swap="outerHTML">`,
+		`<div class="sp-box-foot" id="in-log-foot">`)
+	pageLacks(t, "Inbound log", out, `← Newer`, `<th>Why</th>`, `hx-swap-oob`)
+	if strings.Count(out, `hx-get`) != 2 {
+		t.Errorf("Inbound log has %d hx-get, want the filter's and the table's", strings.Count(out, `hx-get`))
 	}
 	// A message Postfix itself refused offers no way into the lists: one Deny
 	// for each of the four accepted messages, one Allow for each the filter
@@ -72,6 +77,32 @@ func TestInLogShowsTheRowsAndTheirFilters(t *testing.T) {
 		Decision: "accept", Engine: "rspamd"})}, 1, 1))
 	pageHas(t, "Inbound log", out, `Rows older than 7 days are deleted.`, `rspamd</td>`)
 	pageLacks(t, "Inbound log", out, `/server/settings`, `/inbound/filter-lists`, `Deny sender`, `Allow sender`, `Allow / Deny`)
+}
+
+// The fragment is the table and, marked to be swapped in by its id, the foot;
+// the page's own foot carries the id and no mark. With no rows the fragment
+// answers with a bare div holding the foot's id, because htmx 2.0.4's oobSwap
+// drops an out-of-band element whose target is missing (src/htmx.js oobSwap()
+// fires htmx:oobErrorNoTarget) and a page that opened empty must still hold
+// the id the first rows are swapped in over.
+func TestInLogFragmentMarksOnlyTheFoot(t *testing.T) {
+	page := renderSignedIn(t, "in-log", inLogFixture())
+	frag := renderFragment(t, "in_log_rows", inLogFixture().Fragment())
+	pageHas(t, "fragment", frag, `<div class="table-container" id="in-log-rows" data-poll`, `<div class="sp-box-foot" id="in-log-foot" hx-swap-oob="true">`)
+	pageLacks(t, "fragment", frag, `<form`, `<select`, `sp-head`)
+	pageLacks(t, "page", page, `hx-swap-oob`)
+	pageHas(t, "page", page, `<div class="sp-box-foot" id="in-log-foot">`)
+	// One list table; the sheets under its tags open their own little tables.
+	if n := strings.Count(frag, `<table class="table is-fullwidth is-hoverable">`); n != 1 {
+		t.Errorf("the fragment holds %d list tables", n)
+	}
+
+	emptyPage := renderSignedIn(t, "in-log", NewInLog(admin(), 90, nil, InLogFilter{}).WithRows(nil, 1, 1))
+	emptyFrag := renderFragment(t, "in_log_rows", NewInLog(admin(), 90, nil, InLogFilter{}).WithRows(nil, 1, 1).Fragment())
+	pageHas(t, "empty page", emptyPage, `<div id="in-log-foot"></div>`)
+	pageHas(t, "empty fragment", emptyFrag, `<div id="in-log-foot" hx-swap-oob="true"></div>`)
+	pageLacks(t, "empty page", emptyPage, `sp-box-foot`, `hx-swap-oob`)
+	pageLacks(t, "empty fragment", emptyFrag, `sp-box-foot`)
 }
 
 // The lead's day count reads right for one day too, though the setting's range
