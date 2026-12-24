@@ -381,3 +381,17 @@ details.sp-record[open] .sp-record-toggle span + span { display: inline; }
 /* A tag that opens a sheet is a button: it keeps the tag's look and says it can
    be pressed with the dotted underline links to more detail carry. */
 button.tag { border: 0; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+
+/* sp-switch - the on/off toggle that is itself the submit (the owner's
+   choice, 2026-12-24): a click posts the target state as a plain form POST,
+   so the setting changes without a Save button and without script.
+   aria-pressed carries the state; the knob follows it and the state word
+   keeps it readable. The row keeps the label and the switch on one line,
+   adjacent - "большая дырка между подписью и ползунком" was refused. */
+.sp-switch-row { display: flex; align-items: center; gap: .55rem; }
+.sp-switch { display: inline-flex; align-items: center; gap: .55rem; background: none; border: 0; padding: 0; cursor: pointer; color: inherit; }
+.sp-switch-track { position: relative; display: inline-block; width: 3.4rem; height: 1.95rem; border-radius: 1rem; border: 1px solid #c4c8cd; background: #e6e8ec; }
+.sp-switch-knob { position: absolute; top: 2px; left: 2px; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .3); }
+.sp-switch[aria-pressed="true"] .sp-switch-track { background: var(--sp-brick); border-color: var(--sp-brick); }
+.sp-switch[aria-pressed="true"] .sp-switch-knob { left: calc(100% - 1.5rem - 2px); }
+.sp-switch-text { font-weight: 600; }
