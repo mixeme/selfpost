@@ -14,10 +14,8 @@
 -- below cover the two cases separately - one "all" per value, and one entry
 -- per (value, domain). A domain id of -1 stands for "all" in the index so
 -- NULL is not special-cased by the engine (SQLite: NULLs compare distinct).
---
--- A value that exists on several domains at once is legal: it is several
--- rules, and the filter applies the first matching domain rule (deny over
--- allow, see multimap.conf).
+
+ALTER TABLE inbound_spam_list ADD COLUMN inbound_domain_id INTEGER REFERENCES inbound_domains(id) ON DELETE CASCADE;
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_spam_list_all
     ON inbound_spam_list (list_type, entry_type, value)
@@ -25,3 +23,4 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_spam_list_all
 CREATE UNIQUE INDEX IF NOT EXISTS idx_spam_list_domain
     ON inbound_spam_list (list_type, entry_type, value, inbound_domain_id)
     WHERE inbound_domain_id IS NOT NULL;
+

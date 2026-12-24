@@ -130,7 +130,7 @@ func (h *Handlers) requireFilterLists(w http.ResponseWriter, r *http.Request) bo
 // filterListForm is what the add form shows: the list and kind it offers (only
 // values it knows are kept) and the text of the two fields.
 type filterListForm struct {
-	list, kind, value, note string
+	list, kind, value, note, domain string
 }
 
 // HandleFilterLists shows the lists. The query fills the add form in - the
@@ -211,8 +211,18 @@ func (h *Handlers) HandleFilterListAdd(w http.ResponseWriter, r *http.Request) {
 	form := filterListForm{
 		list: r.PostFormValue("list_type"), kind: r.PostFormValue("entry_type"),
 		value: r.PostFormValue("value"), note: r.PostFormValue("note"),
+		domain: r.PostFormValue("domain"),
 	}
-	_, err := h.lists.Add(form.list, form.kind, form.value, form.note)
+	domainID := int64(0)
+	if form.domain != "" {
+		d, err := h.store.GetInboundDomainByName(form.domain)
+		if err != nil {
+			h.renderFilterLists(w, r, http.StatusUnprocessableEntity, "", "That inbound domain is not configured.", form)
+			return
+		}
+		domainID = d.ID
+	}
+	_, err := h.lists.Add(form.list, form.kind, form.value, form.note, domainID)
 	var refused *inbound.ValidationError
 	switch {
 	case err == nil:

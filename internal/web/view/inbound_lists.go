@@ -80,6 +80,7 @@ type FilterEntryInput struct {
 	Added   time.Time
 	Hits    int
 	LastHit time.Time
+	Domain  int64 // inbound domain id; 0 = all domains (owner, 2026-12-24)
 }
 
 // FilterListsInput is the state of the filter the lists are written for: whether

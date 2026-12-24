@@ -21,7 +21,7 @@ import (
 // ListStore is the slice of the store the filter lists need. *store.Store
 // satisfies it.
 type ListStore interface {
-	AddSpamListEntry(list, kind, value, note string) (store.SpamListEntry, error)
+	AddSpamListEntry(list, kind, value, note string, domainID int64) (store.SpamListEntry, error)
 	ListSpamListEntries() ([]store.SpamListEntry, error)
 	DeleteSpamListEntry(id int64) error
 	RestoreSpamListEntry(store.SpamListEntry) error
@@ -79,8 +79,9 @@ func (l *Lists) Entries() ([]store.SpamListEntry, error) {
 
 // Add validates an entry, stores it normalised and rewrites the maps. A
 // refusal is a *ValidationError; an entry already on that list is
-// store.ErrSpamListEntryExists.
-func (l *Lists) Add(list, kind, rawValue, rawNote string) (store.SpamListEntry, error) {
+// store.ErrSpamListEntryExists. domainID is the inbound domain the entry
+// applies to, or 0 for every domain (owner, 2026-12-24).
+func (l *Lists) Add(list, kind, rawValue, rawNote string, domainID int64) (store.SpamListEntry, error) {
 	if list != store.SpamListAllow && list != store.SpamListDeny {
 		return store.SpamListEntry{}, invalid("choose the allow or the deny list")
 	}
@@ -94,7 +95,7 @@ func (l *Lists) Add(list, kind, rawValue, rawNote string) (store.SpamListEntry, 
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	e, err := l.store.AddSpamListEntry(list, kind, value, note)
+	e, err := l.store.AddSpamListEntry(list, kind, value, note, domainID)
 	if err != nil {
 		return store.SpamListEntry{}, err
 	}

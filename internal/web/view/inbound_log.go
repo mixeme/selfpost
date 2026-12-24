@@ -59,6 +59,9 @@ type InLog struct {
 	Head Head
 
 	Messages Box
+	// PollURL is the address of the fragment that answers with the table again
+	// for the same filters and page: the Inbound log polls like the Outbound log.
+	PollURL string
 	Rows     []InLogRow
 	Empty    EmptyState
 	Foot     Foot
@@ -259,11 +262,20 @@ func senderAction(decision, engine, from string) *Anchor {
 	return &Anchor{Href: FilterListsHref(list, "address", from), Label: label}
 }
 
+// Fragment returns the polled fragment for the Inbound log: the table, and
+// the foot under it is swapped out of band (data-poll replaces the table).
+func (p *InLog) Fragment() *InLog {
+	p.Foot.OOB = true
+	p.Messages.OOB = true
+	return p
+}
+
 // WithRows sets the table for page of last, and the foot under it: where the
 // viewer is, and the way to the newer and older rows. For the global role the
 // foot also says where the sender links lead.
 func (p *InLog) WithRows(rows []InLogRow, page, last int) *InLog {
 	p.Rows = rows
+	p.PollURL = inboundLog + "/fragment" + p.filter.query(page)
 	if len(rows) == 0 {
 		return p
 	}

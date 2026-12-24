@@ -98,7 +98,7 @@ func TestNormalizeListValue(t *testing.T) {
 // aimed at an id that was no longer there.
 func TestDeleteKeepsTheEntryWhenTheMapsCannotBeWritten(t *testing.T) {
 	l, st, _ := testLists(t)
-	added, err := l.Add(store.SpamListDeny, store.SpamEntryAddress, "spam@evil.example", "why")
+	added, err := l.Add(store.SpamListDeny, store.SpamEntryAddress, "spam@evil.example", "why", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,7 +144,7 @@ func TestListsAddWritesTheMaps(t *testing.T) {
 		// The same value on both lists is two entries: deny wins in the filter.
 		{store.SpamListDeny, store.SpamEntryAddress, "billing@vendor.example"},
 	} {
-		if _, err := l.Add(e.list, e.kind, e.value, " why "); err != nil {
+		if _, err := l.Add(e.list, e.kind, e.value, " why ", 0); err != nil {
 			t.Fatalf("Add(%s, %s, %q): %v", e.list, e.kind, e.value, err)
 		}
 	}
@@ -183,23 +183,23 @@ func TestListsAddWritesTheMaps(t *testing.T) {
 
 func TestListsRefusals(t *testing.T) {
 	l, _, dir := testLists(t)
-	if _, err := l.Add(store.SpamListAllow, store.SpamEntryIP, "192.0.2.7", ""); err != nil {
+	if _, err := l.Add(store.SpamListAllow, store.SpamEntryIP, "192.0.2.7", "", 0); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
 	// Written differently, the same entry.
-	if _, err := l.Add(store.SpamListAllow, store.SpamEntryIP, "::ffff:192.0.2.7", ""); !errors.Is(err, store.ErrSpamListEntryExists) {
+	if _, err := l.Add(store.SpamListAllow, store.SpamEntryIP, "::ffff:192.0.2.7", "", 0); !errors.Is(err, store.ErrSpamListEntryExists) {
 		t.Errorf("the same address again: %v, want ErrSpamListEntryExists", err)
 	}
 	var ve *ValidationError
 	for name, add := range map[string]func() error{
-		"an unknown list": func() error { _, err := l.Add("block", store.SpamEntryIP, "192.0.2.8", ""); return err },
-		"a bad value":     func() error { _, err := l.Add(store.SpamListDeny, store.SpamEntryIP, "nope", ""); return err },
+		"an unknown list": func() error { _, err := l.Add("block", store.SpamEntryIP, "192.0.2.8", "", 0); return err },
+		"a bad value":     func() error { _, err := l.Add(store.SpamListDeny, store.SpamEntryIP, "nope", "", 0); return err },
 		"a long note": func() error {
-			_, err := l.Add(store.SpamListDeny, store.SpamEntryIP, "192.0.2.8", strings.Repeat("x", noteMaxRunes+1))
+			_, err := l.Add(store.SpamListDeny, store.SpamEntryIP, "192.0.2.8", strings.Repeat("x", noteMaxRunes+1), 0)
 			return err
 		},
 		"a note of two lines": func() error {
-			_, err := l.Add(store.SpamListDeny, store.SpamEntryIP, "192.0.2.8", "one\ntwo")
+			_, err := l.Add(store.SpamListDeny, store.SpamEntryIP, "192.0.2.8", "one\ntwo", 0)
 			return err
 		},
 	} {
@@ -217,7 +217,7 @@ func TestListsRefusals(t *testing.T) {
 
 func TestListsDelete(t *testing.T) {
 	l, _, dir := testLists(t)
-	e, err := l.Add(store.SpamListDeny, store.SpamEntryDomain, "evil.example", "")
+	e, err := l.Add(store.SpamListDeny, store.SpamEntryDomain, "evil.example", "", 0)
 	if err != nil {
 		t.Fatalf("Add: %v", err)
 	}
@@ -245,7 +245,7 @@ func TestListsAddRollsBackWhenTheMapsCannotBeWritten(t *testing.T) {
 		t.Fatal(err)
 	}
 	l := NewLists(st, blocked)
-	if _, err := l.Add(store.SpamListDeny, store.SpamEntryDomain, "evil.example", ""); err == nil {
+	if _, err := l.Add(store.SpamListDeny, store.SpamEntryDomain, "evil.example", "", 0); err == nil {
 		t.Fatal("Add succeeded with nowhere to write the maps")
 	}
 	if entries, _ := l.Entries(); len(entries) != 0 {
@@ -257,7 +257,7 @@ func TestListsAddRollsBackWhenTheMapsCannotBeWritten(t *testing.T) {
 // written into a map.
 func TestListsSyncRefusesAnUnsafeRow(t *testing.T) {
 	l, st, dir := testLists(t)
-	if _, err := st.AddSpamListEntry(store.SpamListDeny, store.SpamEntryDomain, "evil.example\ngood.example", ""); err != nil {
+	if _, err := st.AddSpamListEntry(store.SpamListDeny, store.SpamEntryDomain, "evil.example\ngood.example", "", 0); err != nil {
 		t.Fatalf("AddSpamListEntry: %v", err)
 	}
 	if err := l.Sync(); err == nil {
@@ -327,7 +327,7 @@ func TestListsUsage(t *testing.T) {
 	l, st, _ := testLists(t)
 	add := func(list, kind, value string) int64 {
 		t.Helper()
-		e, err := l.Add(list, kind, value, "")
+		e, err := l.Add(list, kind, value, "", 0)
 		if err != nil {
 			t.Fatalf("Add(%s, %s, %s): %v", list, kind, value, err)
 		}
@@ -419,10 +419,10 @@ func TestListsUsageWithNoEntries(t *testing.T) {
 // The same address written as a network of one is the same entry.
 func TestListsOneAddressNetworkIsTheAddress(t *testing.T) {
 	l, _, dir := testLists(t)
-	if _, err := l.Add(store.SpamListDeny, store.SpamEntryIP, "192.0.2.7", ""); err != nil {
+	if _, err := l.Add(store.SpamListDeny, store.SpamEntryIP, "192.0.2.7", "", 0); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
-	if _, err := l.Add(store.SpamListDeny, store.SpamEntryIP, "192.0.2.7/32", ""); !errors.Is(err, store.ErrSpamListEntryExists) {
+	if _, err := l.Add(store.SpamListDeny, store.SpamEntryIP, "192.0.2.7/32", "", 0); !errors.Is(err, store.ErrSpamListEntryExists) {
 		t.Errorf("192.0.2.7/32 after 192.0.2.7: %v, want ErrSpamListEntryExists", err)
 	}
 	if got := strings.Join(mapLines(t, dir, "deny_ip.map"), " "); got != "192.0.2.7" {

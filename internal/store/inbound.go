@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"time"
 )
-
 // Recipient modes for an inbound domain. Kept in sync with the CHECK constraint.
 const (
 	RecipientModeList = "list" // only explicitly listed addresses
@@ -181,6 +180,20 @@ func (s *Store) GetInboundDomain(id int64) (InboundDomain, error) {
 	return d, nil
 }
 
+// GetInboundDomainByName returns one inbound domain by name, or
+// ErrInboundDomainNotFound.
+func (s *Store) GetInboundDomainByName(name string) (InboundDomain, error) {
+	row := s.db.QueryRow(`SELECT id FROM inbound_domains WHERE name = ?`, name)
+	var id int64
+	if err := row.Scan(&id); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return InboundDomain{}, ErrInboundDomainNotFound
+		}
+		return InboundDomain{}, err
+	}
+	return s.GetInboundDomain(id)
+}
+
 // UpdateInboundTransport sets the upstream host, port and TLS mode.
 func (s *Store) UpdateInboundTransport(id int64, host string, port int, tlsMode string) error {
 	res, err := s.db.Exec(
@@ -301,13 +314,17 @@ func scanInboundDomain(r scanRow) (InboundDomain, error) {
 	var (
 		d         InboundDomain
 		createdAt string
+		milter    sql.NullString
+		action    sql.NullString
 	)
 	if err := r.Scan(
 		&d.ID, &d.Name, &d.RecipientMode, &createdAt,
-		&d.Host, &d.Port, &d.TLSMode, &d.InboundAntispamMilter, &d.InboundAntispamAction, &d.RecipientCount,
+		&d.Host, &d.Port, &d.TLSMode, &milter, &action, &d.RecipientCount,
 	); err != nil {
 		return InboundDomain{}, err
 	}
+	d.InboundAntispamMilter = milter.String
+	d.InboundAntispamAction = action.String
 	d.CreatedAt, _ = time.Parse(time.RFC3339, createdAt)
 	return d, nil
 }
