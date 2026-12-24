@@ -101,6 +101,23 @@ mockup sources. Round 7's lesson (2026-12-24, owner: «зачем ты убра�
 replacement for it — `1afb877` restores the box and the two texts that
 named it.
 
+## Filter lists: the domain binding's variants (round 8, 2026-12-24)
+
+Task 3 of the same day's work: the lists' entries bind to inbound domains.
+The add form gains an *Applies to* selector (All domains / a domain), and
+the entry's domain shows in the tables. The half-width tables cannot carry a
+fifth column - panel/audit.js flags the scroll at 1280 (69 and 95px) - so
+two shapes are drawn, both audit-clean (problems: []):
+
+- **Вариант 1 - столбец** (`mockup-filter-lists-v1-column.png`): a *Domain*
+  column, and the two lists stack full width so the tables breathe.
+- **Вариант 2 - бейдж** (`mockup-filter-lists-v2-badge.png`): the lists stay
+  side by side and the domain rides under each value as a muted line.
+
+Both carry the add form's selector (Note and Applies to share a row of two
+equal fields) and the popover sheets' *Domain* row. `render-lists-*.html`
+are the render copies; the variant transforms are recorded here.
+
 ## Status
 
 Awaiting the owner's ok on the restored frame 4 (the facts box and the

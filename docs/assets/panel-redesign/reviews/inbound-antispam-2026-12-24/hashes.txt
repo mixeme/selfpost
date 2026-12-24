@@ -1,3 +1,5 @@
+3ba6628bd70dc1cdb00b17570dcc79101f9322538e307e8616b34886d9a759e0 *mockup-filter-lists-v1-column.png
+d2b2defad6612f92bf83ee18d426d1be8e65b95bba6cdcfe3340619eb43cf6d2 *mockup-filter-lists-v2-badge.png
 1a3967d5d60cd4d16198909484886a15400037787385e40f1c037677699f1803 *mockup-health-variant2.png
 d1243ec582d46a9f2fa85573ba66bc886ae07319e0c053b6be00b2371d590629 *mockup-help-filter-topic.png
 bf904712997f987edc2cbce6d9e997fdc7f8faa05b2a30e63c8e7f27f5b6a582 *mockup-in-domain-1400.png
