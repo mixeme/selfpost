@@ -83,6 +83,7 @@ var inboundGlobalRoutes = []inboundRoute{
 
 type inboundStand struct {
 	h                        *Handlers
+	st                       *store.Store
 	a, b                     store.InboundDomain
 	global, ownsA, allIn     auth.Principal
 	outboundOnly, sameNameAs auth.Principal
@@ -93,7 +94,7 @@ type inboundStand struct {
 func newInboundStand(t *testing.T) inboundStand {
 	t.Helper()
 	h, st := inboundHandlers(t)
-	s := inboundStand{h: h}
+	s := inboundStand{h: h, st: st}
 	var err error
 	if s.a, err = st.AddInboundDomain("a.example.com"); err != nil {
 		t.Fatal(err)

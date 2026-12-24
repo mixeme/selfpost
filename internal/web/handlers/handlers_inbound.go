@@ -3,10 +3,8 @@ package handlers
 import (
 	"errors"
 	"fmt"
-	"net"
 	"net/http"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 
@@ -124,10 +122,10 @@ func (h *Handlers) renderInboundList(w http.ResponseWriter, r *http.Request, sta
 	if r.URL.Query().Get("deleted") != "" {
 		flash = "Inbound domain deleted."
 	}
-	on, _, _ := h.inboundFilter()
+	on, milter, action := h.inboundFilter()
 	page := view.NewInDomains(h.shellMeta(r), p.IsGlobal()).
-		WithFilter(on).
-		WithRows(h.inboundRows(list, p.IsGlobal())).
+		WithFilter(on, milter, action).
+		WithRows(h.inboundRows(list, p.IsGlobal(), on)).
 		WithResult(flash, formErr, formName)
 	h.view.Render(w, status, "in-domains", page)
 }
@@ -135,7 +133,7 @@ func (h *Handlers) renderInboundList(w http.ResponseWriter, r *http.Request, sta
 // inboundRows is one row per inbound domain: the verdict of the MX check
 // (cached for a few minutes, as on the domain page), the upstream, who is
 // accepted and the TLS to the upstream. The checks run side by side.
-func (h *Handlers) inboundRows(domains []store.InboundDomain, canDelete bool) []view.InDomainRow {
+func (h *Handlers) inboundRows(domains []store.InboundDomain, canDelete, serverFilterOn bool) []view.InDomainRow {
 	rows := make([]view.InDomainRow, len(domains))
 	var wg sync.WaitGroup
 	for i, d := range domains {
@@ -143,6 +141,7 @@ func (h *Handlers) inboundRows(domains []store.InboundDomain, canDelete bool) []
 			ID: d.ID, Name: d.Name, DNSStatus: string(health.StatusUnknown),
 			Host: d.Host, Port: d.Port, TLSMode: d.TLSMode,
 			RecipientMode: d.RecipientMode, RecipientCount: d.RecipientCount,
+			AntispamOn: serverFilterOn && d.InboundAntispam,
 		}
 		rows[i] = view.NewInDomainRow(in, canDelete)
 		wg.Add(1)
@@ -203,9 +202,10 @@ type inboundDetailView struct {
 	AntispamErr  string
 }
 
-// HandleInboundAntispam saves the per-domain spam filter override: the milter
-// and what Postfix does while it is down, for this domain only. Empty milter
-// means the instance-wide default (INBOUND_ANTISPAM_MILTER / ACTION).
+// HandleInboundAntispam saves the per-domain spam filter switch (owner,
+// 2026-12-24): on follows the instance's filter, off passes the domain's
+// mail to the upstream unfiltered. The switch is the form's submit, so the
+// POST carries the state it sets and no separate save is needed.
 func (h *Handlers) HandleInboundAntispam(w http.ResponseWriter, r *http.Request) {
 	d, ok := h.requireInboundDomain(w, r)
 	if !ok {
@@ -215,34 +215,12 @@ func (h *Handlers) HandleInboundAntispam(w http.ResponseWriter, r *http.Request)
 		h.renderInboundDetail(w, r, http.StatusBadRequest, d, inboundDetailView{AntispamErr: "Invalid form submission."})
 		return
 	}
-	milter := strings.TrimSpace(r.PostFormValue("antispam_milter"))
-	action := r.PostFormValue("antispam_action")
-	if action != "accept" && action != "tempfail" {
-		action = "accept"
+	state := r.PostFormValue("antispam")
+	if state != "on" && state != "off" {
+		h.renderInboundDetail(w, r, http.StatusBadRequest, d, inboundDetailView{AntispamErr: "The switch must post on or off."})
+		return
 	}
-	if milter != "" {
-		// The same shape INBOUND_ANTISPAM_MILTER accepts, checked by
-		// build/postfix-config.sh: inet:host:port or unix:/path, no other
-		// characters, and an action of accept or tempfail.
-		valid := false
-		switch {
-		case strings.HasPrefix(milter, "inet:"):
-			rest := strings.TrimPrefix(milter, "inet:")
-			host, port, err := net.SplitHostPort(rest)
-			if err == nil && host != "" && port != "" {
-				valid = true
-			}
-		case strings.HasPrefix(milter, "unix:/"):
-			valid = !strings.ContainsAny(milter, " \t\r\n")
-		}
-		if !valid {
-			h.renderInboundDetail(w, r, http.StatusBadRequest, d, inboundDetailView{
-				AntispamErr: "The filter address must be inet:host:port or unix:/path.",
-			})
-			return
-		}
-	}
-	if err := h.inbound.SetAntispam(d.ID, milter, action); err != nil {
+	if err := h.inbound.SetAntispam(d.ID, state == "on"); err != nil {
 		if errors.Is(err, store.ErrInboundDomainNotFound) {
 			http.NotFound(w, r)
 			return
@@ -265,7 +243,7 @@ func (h *Handlers) renderInboundDetail(w http.ResponseWriter, r *http.Request, s
 			checked = view.FormatAge(at, time.Now())
 		}
 	}
-	on, milter, action := h.inboundFilter()
+	on, _, _ := h.inboundFilter()
 	page := view.NewInDomain(h.shellMeta(r), view.InDomainInput{
 		ID: d.ID, Name: d.Name, DNSStatus: string(mx.Status), Host: d.Host, Port: d.Port, TLSMode: d.TLSMode,
 		RecipientMode: d.RecipientMode, RecipientCount: d.RecipientCount, Addresses: d.Recipients,
@@ -273,7 +251,7 @@ func (h *Handlers) renderInboundDetail(w http.ResponseWriter, r *http.Request, s
 		WithMX(h.cfg.Hostname, view.DNSCheck{Status: string(mx.Status), Detail: mx.Detail, Found: mx.Records}).
 		WithChecked(checked).
 		WithLog(view.InLogHref(view.InLogFilter{Domain: d.Name}, 1)).
-		WithFilter(on, milter, action, d.InboundAntispamMilter, d.InboundAntispamAction).
+		WithFilter(on, d.InboundAntispam).
 		WithResult(inboundFlash(r), firstNonEmpty(extra.FormErr, extra.TransportErr, extra.RecipientErr, extra.AntispamErr))
 	h.view.Render(w, status, "in-domain", page)
 }
@@ -321,6 +299,8 @@ func inboundFlash(r *http.Request) string {
 		return "Recipients saved."
 	case r.URL.Query().Get("rechecked") != "":
 		return "DNS re-checked."
+	case r.URL.Query().Get("antispam") != "":
+		return "Spam filter setting saved."
 	default:
 		return ""
 	}

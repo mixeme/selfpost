@@ -51,7 +51,7 @@ func TestBaselineSchema(t *testing.T) {
 		"rate_limits":           "id scope ref_id max_messages window_seconds mode auto_multiplier auto_updated_at",
 		"send_log":              "id queue_id domain app_login from_addr to_addr subject status created_at updated_at reason header_from domain_id refusal_line client_ip recovered",
 		"logtail_state":         "path fingerprint read_offset updated_at",
-		"inbound_domains":       "id name recipient_mode created_at inbound_antispam_milter inbound_antispam_action",
+		"inbound_domains":       "id name recipient_mode created_at inbound_antispam",
 		"inbound_transports":    "inbound_domain_id host port tls_mode",
 		"inbound_recipients":    "id inbound_domain_id address",
 		"user_inbound_domains":  "user_id inbound_domain_id",

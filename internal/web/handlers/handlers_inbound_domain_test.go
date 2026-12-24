@@ -86,8 +86,12 @@ func TestInboundDomainFormsSaveUntouchedUnchanged(t *testing.T) {
 	}
 }
 
-// What the Spam filter box says follows the settings the panel read, and the
-// address of the filter is the global role's alone.
+// What the Spam filter box says follows the settings the panel read: the
+// domain's own switch and its sentence while the instance filters, and the
+// variable name that turns the filter on while it does not. The engine and
+// the down behaviour are the server's facts on the list (the owner's word of
+// 2026-12-24), where the address is the global role's alone. The switch's
+// POST saves the state it sets.
 func TestInboundDomainSpamFilterBox(t *testing.T) {
 	s := newInboundStand(t)
 	id := itoa(s.a.ID)
@@ -104,27 +108,54 @@ func TestInboundDomainSpamFilterBox(t *testing.T) {
 	}
 
 	body := get(false)
-	has(t, "filter off", body, `turning the filter on is a server setting (<code>INBOUND_ANTISPAM_MILTER</code>)`)
-	lacks(t, "filter off", body, `Applies to`)
+	has(t, "filter off", body, `This domain&#39;s mail goes to the upstream unfiltered.`,
+		`Turning the filter on is a server setting (<code>INBOUND_ANTISPAM_MILTER</code>)`)
+	lacks(t, "filter off", body, `name="antispam"`, `sp-switch`)
 	has(t, "filter off, domain administrator", get(true), `set by the server&#39;s administrator`)
 	lacks(t, "filter off, domain administrator", get(true), `INBOUND_ANTISPAM_MILTER`)
 
 	s.h.cfg.InboundAntispamMilter, s.h.cfg.InboundAntispamAction = "inet:antispam:11332", "tempfail"
 	body = get(false)
-	has(t, "filter on", body, `Every inbound domain of this server`, `inet:antispam:11332`, `Mail is deferred until it answers`)
-	body = get(true)
-	has(t, "filter on, domain administrator", body, `Every inbound domain of this server`, `Mail is deferred until it answers`)
-	lacks(t, "filter on, domain administrator", body, `inet:antispam`, `/delete`)
+	has(t, "filter on", body,
+		`This domain&#39;s mail is screened by the server&#39;s spam filter before it goes on to the upstream.`,
+		`class="sp-switch" name="antispam" value="off" aria-pressed="true"`,
+		`Off passes this domain&#39;s mail to the upstream unfiltered.`)
+	// The engine and the down behaviour moved to the list's server facts.
+	lacks(t, "filter on", body, `inet:antispam`, `If the filter is down`)
 
-	s.h.cfg.InboundAntispamAction = "accept"
-	has(t, "filter on, accept", get(false), `Mail is accepted unfiltered`)
-	s.h.cfg.InboundAntispamAction = ""
-	lacks(t, "filter on, action unknown", get(false), `If the filter is down`)
-
-	// The list says the same in its head.
+	// The server's facts are on the list, and the address is the global role's.
 	list := send(s.h.HandleInboundList, &s.global, http.MethodGet, "/inbound/domains", nil, nil).Body.String()
-	has(t, "list", list, `Spam filter <span class="tag is-success is-light">on</span> · 2 domains`)
+	has(t, "list", list, `Spam filter <span class="tag is-success is-light">on</span> · 2 domains`,
+		`<h2>Spam filter</h2>`, `<dt>Filter</dt><dd class="sp-mono">inet:antispam:11332</dd>`,
+		`<dt>If the filter is down</dt><dd>Mail is deferred until it answers</dd>`)
+	lacks(t, "list, domain administrator",
+		send(s.h.HandleInboundList, &s.ownsA, http.MethodGet, "/inbound/domains", nil, nil).Body.String(),
+		`inet:antispam`)
+
+	// The switch's POST saves the state it sets, and the page follows it.
+	if rec := inboundCall(s.h, http.MethodPost, "/inbound/domains/"+id+"/antispam",
+		url.Values{"antispam": {"off"}}, globalPrincipal); rec.Code != http.StatusSeeOther {
+		t.Fatalf("antispam off = %d %s", rec.Code, rec.Body.String())
+	}
+	after, err := s.st.GetInboundDomain(s.a.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.InboundAntispam {
+		t.Error("the switch posted off and the domain is still screened")
+	}
+	has(t, "switch off", get(false), `class="sp-switch" name="antispam" value="on" aria-pressed="false"`,
+		`This domain&#39;s mail goes to the upstream unfiltered.`)
+
+	// The switch is strict about what it accepts.
+	if rec := inboundCall(s.h, http.MethodPost, "/inbound/domains/"+id+"/antispam",
+		url.Values{"antispam": {"maybe"}}, globalPrincipal); rec.Code != http.StatusBadRequest {
+		t.Fatalf("antispam maybe = %d, want 400", rec.Code)
+	}
+
 	s.h.cfg.InboundAntispamMilter = ""
 	list = send(s.h.HandleInboundList, &s.global, http.MethodGet, "/inbound/domains", nil, nil).Body.String()
-	has(t, "list", list, `Spam filter <span class="tag is-light">off</span> · 2 domains`)
+	has(t, "list", list, `Spam filter <span class="tag is-light">off</span> · 2 domains`,
+		`<dt>Filter</dt><dd>None attached</dd>`)
+	lacks(t, "list, filter off", list, `If the filter is down`)
 }

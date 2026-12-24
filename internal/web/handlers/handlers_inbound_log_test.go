@@ -300,7 +300,7 @@ func entry(list, kind, value, note string) url.Values {
 // administrator and while the inbound relay is off, and nothing is written.
 func TestFilterListsAreForTheGlobalRoleOnly(t *testing.T) {
 	s := newInboundLogStand(t)
-	e, err := s.h.lists.Add("deny", "domain", "bulk.example", "")
+	e, err := s.h.lists.Add("deny", "domain", "bulk.example", "", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -651,7 +651,7 @@ func TestHelpHasTheInboundLogAndFilterListsTopics(t *testing.T) {
 func TestFilterListsCountMatchesFromTheJournal(t *testing.T) {
 	s := newInboundLogStand(t)
 	for _, e := range [][3]string{{"deny", "domain", "bulk.example"}, {"allow", "address", "billing@vendor.example"}, {"deny", "ip", "203.0.113.0/24"}} {
-		if _, err := s.h.lists.Add(e[0], e[1], e[2], ""); err != nil {
+		if _, err := s.h.lists.Add(e[0], e[1], e[2], "", 0); err != nil {
 			t.Fatalf("Add %v: %v", e, err)
 		}
 	}

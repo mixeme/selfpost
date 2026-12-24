@@ -167,6 +167,15 @@
 {{if .Help}}<p class="help">{{template "inline" .Help}}</p>
 {{end}}</div>{{end}}
 
+{{/* ---- switch_row
+
+     switch_row (input: SwitchRow) is a label and an on/off switch that is
+     itself the form's submit: a click posts the opposite state, so the
+     setting saves with no Save button and no script (owner, 2026-12-24).
+     aria-pressed carries the state and the stylesheet follows it; the state
+     word beside the knob keeps it readable. Help sits under the row. */}}
+{{define "switch_row"}}<div class="field"><div class="sp-switch-row"><label class="label"{{if .ID}} for="{{.ID}}"{{end}}>{{.Label}}</label><button type="submit"{{if .ID}} id="{{.ID}}"{{end}} class="sp-switch" name="{{.Name}}" value="{{.Target}}" aria-pressed="{{if .On}}true{{else}}false{{end}}"><span class="sp-switch-track"><span class="sp-switch-knob"></span></span><span class="sp-switch-text">{{if .On}}On{{else}}Off{{end}}</span></button></div>{{if .Help}}<p class="help">{{template "inline" .Help}}</p>{{end}}</div>{{end}}
+
 {{/* ---- facts, menu, timeline, log, states */}}
 
 {{/* facts is a label / value grid (input: []Fact); Big is for a headline

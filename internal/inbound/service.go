@@ -159,11 +159,11 @@ func (s *Service) SetRecipients(id int64, mode string, rawAddresses []string) er
 	return s.Resync()
 }
 
-// SetAntispam sets the per-domain spam filter override and rebuilds the maps.
-// Empty milter means the instance-wide default; the action is "accept" or
-// "tempfail".
-func (s *Service) SetAntispam(id int64, milter, action string) error {
-	if err := s.store.UpdateInboundAntispam(id, milter, action); err != nil {
+// SetAntispam sets the per-domain spam filter switch and rebuilds the maps:
+// on follows the instance's filter, off passes the domain's mail to the
+// upstream unfiltered.
+func (s *Service) SetAntispam(id int64, on bool) error {
+	if err := s.store.UpdateInboundAntispam(id, on); err != nil {
 		return err
 	}
 	return s.Resync()

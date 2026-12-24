@@ -389,9 +389,9 @@ func dmarcReportFixture() *DMARCReport {
 // address and takes whatever its upstream offers.
 func inDomainsFixture() *InDomains {
 	row := func(in InDomainInput) InDomainRow { return NewInDomainRow(in, true) }
-	return NewInDomains(admin(), true).WithFilter(true).WithRows([]InDomainRow{
+	return NewInDomains(admin(), true).WithFilter(true, "inet:antispam:11332", "accept").WithRows([]InDomainRow{
 		row(InDomainInput{ID: 1, Name: "lists.example.org", DNSStatus: "ok", Host: "mx.internal", Port: 25,
-			TLSMode: "encrypt", RecipientMode: "list", RecipientCount: 4}),
+			TLSMode: "encrypt", RecipientMode: "list", RecipientCount: 4, AntispamOn: true}),
 		row(InDomainInput{ID: 2, Name: "acme.io", DNSStatus: "ok", Host: "10.0.4.12", Port: 2525,
 			TLSMode: "may", RecipientMode: "any"}),
 	})
@@ -412,7 +412,7 @@ func inDomainFixture() *InDomain {
 		Addresses: []string{"announce@lists.example.org", "dev@lists.example.org", "owner@lists.example.org", "security@lists.example.org"}})
 	p.WithMX("mail.example.org", DNSCheck{Status: "ok", Found: []string{"10 mail.example.org."}})
 	p.WithChecked("1 min ago").WithLog("/inbound/log?domain=lists.example.org")
-	p.WithFilter(true, "inet:antispam:11332", "accept")
+	p.WithFilter(true, true)
 	return p
 }
 

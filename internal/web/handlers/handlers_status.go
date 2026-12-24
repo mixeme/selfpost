@@ -58,7 +58,8 @@ func (h *Handlers) HandleOverview(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "internal error", http.StatusInternalServerError)
 			return
 		}
-		for _, row := range h.inboundRows(list, false) {
+		serverFilterOn, _, _ := h.inboundFilter()
+		for _, row := range h.inboundRows(list, false, serverFilterOn) {
 			page.InboundRows = append(page.InboundRows, view.OverviewInbound{
 				Name: row.Name, Href: row.Href, MX: row.DNS, Upstream: row.Upstream,
 			})

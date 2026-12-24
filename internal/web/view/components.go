@@ -369,6 +369,31 @@ type DateInput struct {
 	Value string
 }
 
+// SwitchRow is the input of switch_row: a label and an on/off switch that is
+// itself the form's submit (owner, 2026-12-24: «on/off переключателем, а не
+// выпадающим меню с кнопкой сохранить»). A click posts the opposite state
+// under Name — the switch is the only control, so there is no Save button
+// and no script: a state change is a plain form POST. aria-pressed carries
+// the state and the stylesheet follows it; the state word beside the knob
+// keeps it readable. Help sits under the row.
+type SwitchRow struct {
+	Label string
+	Name  string
+	On    bool
+	Help  Text
+	// ID names the label's target and the button itself.
+	ID string
+}
+
+// Target is the value a click posts: the state it sets, the opposite of the
+// current one.
+func (s SwitchRow) Target() string {
+	if s.On {
+		return "off"
+	}
+	return "on"
+}
+
 // Foot is the input of box_foot, the line under a box's content: Text (a legend
 // or "Page 1 of 9"), a Link beside it ("Older →"), an End slot at the right, or
 // instead of all of it one Button that finishes the page. Bare puts Text

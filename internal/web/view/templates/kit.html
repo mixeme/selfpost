@@ -126,6 +126,8 @@
         <div class="field"><label class="label">sp-pair — two equal fields</label><div class="control"><input class="input" type="password"></div></div>
         <div class="field"><label class="label">Repeat</label><div class="control"><input class="input" type="password"></div><p class="help">Help text lives in Bulma's <code>help</code>.</p></div>
       </div>
+      {{template "switch_row" .SwitchOn}}
+      {{template "switch_row" .SwitchOff}}
     </div>
     {{template "route" .Route}}
     {{template "body_close"}}

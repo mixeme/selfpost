@@ -1,8 +1,13 @@
 -- Per-domain spam filter switch (owner, 2026-12-24).
 --
 -- The inbound antispam milter (INBOUND_ANTISPAM_MILTER) is attached on port 25
--- for the whole instance; this column lets each inbound domain say whether the
--- filter applies to its mail. Empty milter on a row means "use the instance
--- default"; a non-empty action says accept (default) or tempfail.
-ALTER TABLE inbound_domains ADD COLUMN inbound_antispam_milter TEXT;
-ALTER TABLE inbound_domains ADD COLUMN inbound_antispam_action TEXT;
+-- for the whole instance; this column lets each inbound domain say whether its
+-- mail is screened: 1 follows the instance's filter, 0 passes the domain's mail
+-- to the upstream unfiltered. The first shape of this column held a milter
+-- address and a down action per domain; those are not enforceable per domain -
+-- Postfix attaches smtpd_milters and its default_action to the port's service,
+-- not to a recipient (Postfix 3.10.13, src/milter/milter.c:563 milter_message()
+-- walks the chain until a non-null reply; src/milter/milter8.c:1186-1209
+-- SMFIR_CONTINUE and SMFIR_ACCEPT both break with def_reply) - so the columns
+-- were reshaped to the switch the owner approved.
+ALTER TABLE inbound_domains ADD COLUMN inbound_antispam INTEGER NOT NULL DEFAULT 1;

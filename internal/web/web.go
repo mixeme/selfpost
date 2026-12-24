@@ -296,6 +296,7 @@ func (s *Server) muxes() (public, authed *http.ServeMux) {
 		authed.HandleFunc("POST /inbound/domains/{id}/dns-recheck", h.HandleInboundDNSRecheck)
 		authed.HandleFunc("POST /inbound/domains/{id}/upstream", h.HandleInboundTransport)
 		authed.HandleFunc("POST /inbound/domains/{id}/recipients", h.HandleInboundRecipients)
+		authed.HandleFunc("POST /inbound/domains/{id}/antispam", h.HandleInboundAntispam)
 		authed.HandleFunc("GET /inbound/domains/{id}/delete", h.HandleInboundDeleteConfirm)
 		authed.HandleFunc("POST /inbound/domains/{id}/delete", h.HandleInboundDelete)
 		// The log is for everyone who reaches an inbound domain (scoped to

@@ -45,6 +45,8 @@ type Kit struct {
 	Confirm       []Text
 	SideMenu      SideMenu
 	FormRows      Box
+	SwitchOn      SwitchRow
+	SwitchOff     SwitchRow
 	Route         Route
 	HelpTopic     HelpTopic
 	Shell         Box
@@ -177,6 +179,9 @@ func KitPage() *Kit {
 		}},
 
 		FormRows: Box{No: "12", Title: "Form rows · route · help_topic"},
+		SwitchOn: SwitchRow{Label: "sp-switch-row + sp-switch — On", Name: "kit-switch", ID: "kit-switch-on", On: true},
+		SwitchOff: SwitchRow{Label: "and its Off state", Name: "kit-switch", ID: "kit-switch-off", On: false,
+			Help: Plain("The switch is the submit: a click posts its target state as a plain form POST, so no Save button and no script. aria-pressed carries the state, the knob follows it, and the state word keeps it readable.")},
 		Route: Route{
 			{Text: "from@example.org"}, {Arrow: true}, {Text: "to@example.net"}, {Tag: &Tag{Status: "deferred"}},
 		},

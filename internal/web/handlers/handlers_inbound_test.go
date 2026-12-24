@@ -70,6 +70,8 @@ func inboundCall(h *Handlers, method, target string, form url.Values, p auth.Pri
 		h.HandleInboundTransport(rec, req)
 	case strings.HasSuffix(target, "/recipients"):
 		h.HandleInboundRecipients(rec, req)
+	case strings.HasSuffix(target, "/antispam"):
+		h.HandleInboundAntispam(rec, req)
 	default:
 		h.HandleInboundDetail(rec, req)
 	}

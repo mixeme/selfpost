@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+### Added
+
+- **Per-domain spam filter switch** (schema 17) — each inbound domain says
+  whether its mail is screened by the server's spam filter: the *Spam filter*
+  card on the domain page is an On/Off switch that is itself the submit (a
+  click saves, no Save button and no script), the domain table carries each
+  domain's state, and the server's filter facts (engine, down behaviour, the
+  lists) sit on Inbound › Domains. The switch is stored per domain now; the
+  spam filter starts honouring it with the filter lists' domain binding
+  (schema 18), which is the next step of the same work.
+- **A confirmation link needs no session** — the link in the mail proves the
+  mailbox on its own, so it opens and works in any browser or device.
+
 ## [2.16.28] - 2026-12-23
 No migration; schema 16.
 
