@@ -293,7 +293,7 @@ func (s inboundLogStand) mapFile(t *testing.T, name string) string {
 }
 
 func entry(list, kind, value, note string) url.Values {
-	return url.Values{"list_type": {list}, "entry_type": {kind}, "value": {value}, "note": {note}}
+	return url.Values{"list_type": {list}, "entry_type": {kind}, "value": {value}, "note": {note}, "all_domains": {"on"}}
 }
 
 // The lists are the global role's: everything about them is 404 to a domain
@@ -373,9 +373,9 @@ func TestFilterListsAddAndRemove(t *testing.T) {
 	has(t, "lists", page,
 		`<div class="notification is-success is-light">`, `Entry added.`,
 		`<h2>Deny</h2><div class="sp-end">1 entry · wins over Allow</div>`, `<h2>Allow</h2><div class="sp-end">1 entry</div>`,
-		`<td class="sp-mono sp-small">bulk.example</td><td><button type="button" class="tag is-light" popovertarget="entry-`,
+		`<td class="sp-mono sp-small">bulk.example<br><span class="sp-muted sp-small">All domains</span></td><td><button type="button" class="tag is-light" popovertarget="entry-`,
 		`<tr><th>Note</th><td>newsletter</td></tr><tr><th>Added</th><td class="sp-mono sp-small">`+time.Now().UTC().Format("2006-01-02")+`</td></tr><tr><th>Matched</th><td>never in the last 90 days</td></tr>`,
-		`<td class="sp-mono sp-small">198.51.100.0/24</td>`, `<tr><th>Note</th><td>—</td></tr>`,
+		`<td class="sp-mono sp-small">198.51.100.0/24<br><span class="sp-muted sp-small">All domains</span></td>`, `<tr><th>Note</th><td>—</td></tr>`,
 		`<td class="sp-muted sp-nowrap">never</td>`,
 	)
 	lacks(t, "lists", page, `No sender is turned away`)

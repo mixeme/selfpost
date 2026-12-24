@@ -210,13 +210,13 @@ func TestFilterListsShowsTheFormTheListsAndWhereTheyGo(t *testing.T) {
 		`<h2>Allow</h2><div class="sp-end">2 entries</div>`,
 		`<thead><tr><th>Value</th><th>Kind</th><th>Matched</th><th></th></tr></thead>`,
 		// the kind is a tag that opens the entry's sheet; the count is beside it
-		`<td class="sp-mono sp-small">bulk.example</td><td><button type="button" class="tag is-light" popovertarget="entry-1">domain</button><div class="sp-sheet" id="entry-1" popover>`,
+		`bulk.example<br><span class="sp-muted sp-small">lists.example.org</span>`, `<button type="button" class="tag is-light" popovertarget="entry-1">domain</button>`,
 		`<div class="sp-sheet-head"><span class="tag is-light">domain</span><h2>bulk.example</h2>`,
 		`<tr><th>Note</th><td>newsletter nobody subscribed to</td></tr><tr><th>Added</th><td class="sp-mono sp-small">2026-09-02</td></tr><tr><th>Matched</th><td>41 in the last 90 days</td></tr><tr><th>Last match</th><td class="sp-mono sp-small">2026-09-21 13:57</td></tr></tbody>`,
 		`</div></td><td class="sp-nowrap">41</td><td class="sp-actions">`,
 		`<td class="sp-nowrap">1203</td>`,
 		// an entry that never decided anything says so, in the row and on its sheet
-		`<td class="sp-mono sp-small">win@lottery.example</td><td><button type="button" class="tag is-light" popovertarget="entry-3">address</button>`,
+		`<td class="sp-mono sp-small">win@lottery.example<br><span class="sp-muted sp-small">All domains</span></td><td><button type="button" class="tag is-light" popovertarget="entry-3">address</button>`,
 		`<tr><th>Note</th><td>—</td></tr><tr><th>Added</th><td class="sp-mono sp-small">2026-07-30</td></tr><tr><th>Matched</th><td>never in the last 90 days</td></tr></tbody>`,
 		`</div></td><td class="sp-muted sp-nowrap">never</td><td class="sp-actions">`,
 		`<form method="post" action="/inbound/filter-lists/3/delete"><button type="submit" class="has-text-danger">Remove</button></form>`,
@@ -256,7 +256,7 @@ func TestFilterListsOffAndEmpty(t *testing.T) {
 // into a form that was refused, with the refusal between the head and the form.
 func TestFilterListsFormAndRefusal(t *testing.T) {
 	p := inFilterListsFixture().
-		WithForm("allow", "domain", `x"><script>1</script>`, `a "note"`).
+		WithForm("allow", "domain", `x"><script>1</script>`, `a "note"`, DomainPick{All: true}).
 		WithResult("", "That entry is already on the list.")
 	out := renderSignedIn(t, "in-filter-lists", p)
 	pageHas(t, "Filter lists", out,

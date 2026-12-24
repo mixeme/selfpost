@@ -124,6 +124,27 @@ type Sheet struct {
 	Rows  []SheetRow
 }
 
+// SheetChecks is the input of sheet_checks: the sheet that opens from a
+// button and holds one tick box per choice - the filter lists' domain picker
+// (owner, 2026-12-24: «выпадающее меню с чекбоксами»). The boxes are the
+// form's own inputs, so the ticks submit with the page and no script is
+// needed; the button that opens the sheet is the page's.
+type SheetChecks struct {
+	ID     string
+	Tag    Tag
+	Title  string
+	Checks []CheckRow
+	Help   Text
+}
+
+// CheckRow is one tick box of a SheetChecks.
+type CheckRow struct {
+	Name    string
+	Value   string
+	Label    Text
+	Checked bool
+}
+
 // SheetRow is one name and its value in a sheet. A value of several lines is
 // one line each; Mono is for what is read as written - a reply, a list of
 // symbols.

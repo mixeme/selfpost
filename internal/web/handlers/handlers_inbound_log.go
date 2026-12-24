@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"time"
@@ -130,7 +131,9 @@ func (h *Handlers) requireFilterLists(w http.ResponseWriter, r *http.Request) bo
 // filterListForm is what the add form shows: the list and kind it offers (only
 // values it knows are kept) and the text of the two fields.
 type filterListForm struct {
-	list, kind, value, note, domain string
+	list, kind, value, note string
+	allDomains              bool
+	domainIDs               []int64
 }
 
 // HandleFilterLists shows the lists. The query fills the add form in - the
@@ -154,16 +157,39 @@ func (h *Handlers) HandleFilterLists(w http.ResponseWriter, r *http.Request) {
 }
 
 func filterListsFlash(r *http.Request) string {
+	q := r.URL.Query()
 	switch {
-	case r.URL.Query().Has("added"):
-		return "Entry added."
-	case r.URL.Query().Has("removed"):
+	case q.Has("added"):
+		n, _ := strconv.Atoi(q.Get("added"))
+		sk, _ := strconv.Atoi(q.Get("skipped"))
+		if n == 1 && sk == 0 {
+			return "Entry added."
+		}
+		if sk == 0 {
+			return "Added " + strconv.Itoa(n) + " entries."
+		}
+		return "Added " + strconv.Itoa(n) + " of " + strconv.Itoa(n+sk) + "; the rest were already on the list."
+	case q.Has("removed"):
 		return "Entry removed."
 	}
 	return ""
 }
 
 func (h *Handlers) renderFilterLists(w http.ResponseWriter, r *http.Request, status int, flash, formErr string, form filterListForm) {
+	// The picker lists every inbound domain, and the entries name the domain
+	// each applies to (owner, 2026-12-24: the lists bind to domains).
+	domains, err := h.inbound.List()
+	if err != nil {
+		logf("panel: filter lists: list inbound domains: %v", err)
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	names := make(map[int64]string, len(domains))
+	pick := make([]view.DomainOption, 0, len(domains))
+	for _, d := range domains {
+		names[d.ID] = d.Name
+		pick = append(pick, view.DomainOption{ID: d.ID, Name: d.Name})
+	}
 	entries, err := h.lists.Entries()
 	if err != nil {
 		logf("panel: filter lists: %v", err)
@@ -181,7 +207,8 @@ func (h *Handlers) renderFilterLists(w http.ResponseWriter, r *http.Request, sta
 	in := make([]view.FilterEntryInput, len(entries))
 	for i, e := range entries {
 		in[i] = view.FilterEntryInput{ID: e.ID, List: e.List, Kind: e.Kind, Value: e.Value, Note: e.Note, Added: e.CreatedAt,
-			Hits: usage[e.ID].Hits, LastHit: usage[e.ID].Last}
+			Hits: usage[e.ID].Hits, LastHit: usage[e.ID].Last,
+			Domain: e.DomainID, DomainName: names[e.DomainID]}
 	}
 	page := view.NewFilterLists(h.shellMeta(r), view.FilterListsInput{
 		FilterOn: on, LastWritten: h.lists.LastWritten(), RetentionDays: h.inboundSpamLogRetentionDays()}).
@@ -194,12 +221,16 @@ func (h *Handlers) renderFilterLists(w http.ResponseWriter, r *http.Request, sta
 	if form.kind == "" {
 		form.kind = store.SpamEntryAddress
 	}
-	h.view.Render(w, status, "in-filter-lists", page.WithForm(form.list, form.kind, form.value, form.note))
+	h.view.Render(w, status, "in-filter-lists", page.WithForm(form.list, form.kind, form.value, form.note, view.DomainPick{
+		Domains: pick, All: form.allDomains, IDs: form.domainIDs,
+	}))
 }
 
-// HandleFilterListAdd adds an entry and rewrites the map files. A refusal - an
-// entry the lists do not take, or one already on the list - shows the page again
-// with the message and what was typed.
+// HandleFilterListAdd adds an entry and rewrites the map files. The Applies to
+// boxes pick the domains it is for: All domains, or one or more ticks - one
+// entry per domain (owner, 2026-12-24). A refusal - an entry the lists do not
+// take, or one already on the list - shows the page again with the message and
+// what was typed.
 func (h *Handlers) HandleFilterListAdd(w http.ResponseWriter, r *http.Request) {
 	if !h.requireFilterLists(w, r) {
 		return
@@ -211,30 +242,76 @@ func (h *Handlers) HandleFilterListAdd(w http.ResponseWriter, r *http.Request) {
 	form := filterListForm{
 		list: r.PostFormValue("list_type"), kind: r.PostFormValue("entry_type"),
 		value: r.PostFormValue("value"), note: r.PostFormValue("note"),
-		domain: r.PostFormValue("domain"),
+		allDomains: r.PostFormValue("all_domains") != "",
 	}
-	domainID := int64(0)
-	if form.domain != "" {
-		d, err := h.store.GetInboundDomainByName(form.domain)
-		if err != nil {
-			h.renderFilterLists(w, r, http.StatusUnprocessableEntity, "", "That inbound domain is not configured.", form)
+	for _, raw := range r.PostForm["domain_ids"] {
+		id, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || id <= 0 {
+			h.renderFilterLists(w, r, http.StatusBadRequest, "", "Invalid form submission.", form)
 			return
 		}
-		domainID = d.ID
+		form.domainIDs = append(form.domainIDs, id)
 	}
-	_, err := h.lists.Add(form.list, form.kind, form.value, form.note, domainID)
+	picks := form.domainIDs
+	if form.allDomains {
+		// With All ticked the single domains are ignored.
+		picks = []int64{0}
+	}
+	if len(picks) == 0 {
+		h.renderFilterLists(w, r, http.StatusUnprocessableEntity, "",
+			"Tick All domains or at least one domain.", form)
+		return
+	}
+	domains, err := h.inbound.List()
+	if err != nil {
+		logf("panel: filter lists: list inbound domains: %v", err)
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	if picks[0] != 0 {
+		known := make(map[int64]bool, len(domains))
+		for _, d := range domains {
+			known[d.ID] = true
+		}
+		for _, id := range picks {
+			if !known[id] {
+				h.renderFilterLists(w, r, http.StatusUnprocessableEntity, "",
+					"That inbound domain is not configured.", form)
+				return
+			}
+		}
+	}
+	// An entry saved with several ticks becomes one entry per domain; one
+	// already on the list for a domain is skipped and counted.
 	var refused *inbound.ValidationError
-	switch {
-	case err == nil:
-		http.Redirect(w, r, "/inbound/filter-lists?added=1", http.StatusSeeOther)
-	case errors.Is(err, store.ErrSpamListEntryExists):
-		h.renderFilterLists(w, r, http.StatusUnprocessableEntity, "", "That entry is already on the list.", form)
-	case errors.As(err, &refused):
-		h.renderFilterLists(w, r, http.StatusUnprocessableEntity, "", refused.Error(), form)
-	default:
-		logf("panel: add filter list entry: %v", err)
-		h.renderFilterLists(w, r, http.StatusInternalServerError, "", "Could not add the entry. Check the logs and try again.", form)
+	added, skipped := 0, 0
+	for _, id := range picks {
+		_, err := h.lists.Add(form.list, form.kind, form.value, form.note, id)
+		switch {
+		case err == nil:
+			added++
+		case errors.Is(err, store.ErrSpamListEntryExists):
+			skipped++
+		case errors.As(err, &refused):
+			h.renderFilterLists(w, r, http.StatusUnprocessableEntity, "", refused.Error(), form)
+			return
+		default:
+			logf("panel: add filter list entry: %v", err)
+			h.renderFilterLists(w, r, http.StatusInternalServerError, "",
+				"Could not add the entry. Check the logs and try again.", form)
+			return
+		}
 	}
+	if added == 0 {
+		h.renderFilterLists(w, r, http.StatusUnprocessableEntity, "",
+			"That entry is already on the list.", form)
+		return
+	}
+	target := fmt.Sprintf("/inbound/filter-lists?added=%d", added)
+	if skipped > 0 {
+		target += "&skipped=" + strconv.Itoa(skipped)
+	}
+	http.Redirect(w, r, target, http.StatusSeeOther)
 }
 
 // HandleFilterListDelete removes an entry and rewrites the map files.

@@ -41,6 +41,12 @@ type FilterLists struct {
 	Value string
 	Note  string
 
+	// Picker is the Applies to group: its button's label and the tick boxes
+	// in the sheet it opens (the owner's «выпадающее меню с чекбоксами»,
+	// 2026-12-24).
+	Picker      SheetChecks
+	PickedLabel string
+
 	Deny  FilterList
 	Allow FilterList
 
@@ -57,12 +63,14 @@ type FilterList struct {
 	Empty EmptyState
 }
 
-// FilterRow is one entry of a list: the value, the kind of entry as a tag that
-// opens the entry's sheet (the note, the day it was added, how often it decided
-// a message and when last), how often it decided, and the way to remove it.
-// Matched is empty for an entry that never did; the table then says "never".
+// FilterRow is one entry of a list: the value with the domain it applies to
+// under it, the kind of entry as a tag that opens the entry's sheet (the
+// domain, the note, the day it was added, how often it decided a message and
+// when last), how often it decided, and the way to remove it. Matched is
+// empty for an entry that never did; the table then says "never".
 type FilterRow struct {
 	Value   string
+	Domain  string
 	Entry   Sheet
 	Matched string
 	Remove  RowAction
@@ -80,7 +88,26 @@ type FilterEntryInput struct {
 	Added   time.Time
 	Hits    int
 	LastHit time.Time
-	Domain  int64 // inbound domain id; 0 = all domains (owner, 2026-12-24)
+	// Domain is the inbound domain id the entry applies to (0 = all
+	// domains), and DomainName is its name for the row and the sheet
+	// (owner, 2026-12-24).
+	Domain     int64
+	DomainName string
+}
+
+// DomainOption is one inbound domain of the add form's picker.
+type DomainOption struct {
+	ID   int64
+	Name string
+}
+
+// DomainPick is what the add form's picker holds: every inbound domain to
+// tick, and what is ticked now - All domains, or one or more domains (an
+// entry saved with several ticks becomes one entry per domain).
+type DomainPick struct {
+	Domains []DomainOption
+	All     bool
+	IDs     []int64
 }
 
 // FilterListsInput is the state of the filter the lists are written for: whether
@@ -102,7 +129,7 @@ func NewFilterLists(m Meta, in FilterListsInput) *FilterLists {
 		Head: Head{
 			Kicker: "Inbound · global role",
 			Title:  "Filter lists",
-			Lead:   Plain("Correct the spam filter by hand: senders it must always let through, and senders it must always turn away. One pair of lists for the whole instance."),
+			Lead:   Plain("Correct the spam filter by hand: senders it must always let through, and senders it must always turn away. One pair of lists for the instance; an entry applies to one inbound domain or to all."),
 		},
 		Add:    Box{No: "01", Title: "Add an entry", Help: topicLink(HelpFilterLists, "How the lists are applied")},
 		Action: inboundFilterLists,
@@ -158,12 +185,18 @@ func (p *FilterLists) WithEntries(entries []FilterEntryInput) *FilterLists {
 	for _, e := range entries {
 		id := strconv.FormatInt(e.ID, 10)
 		window := "in the last " + plural(int64(p.retentionDays), "day", "days")
+		domain := "All domains"
+		if e.Domain != 0 {
+			domain = e.DomainName
+		}
 		sheet := []SheetRow{
+			{Label: "Domain", Lines: []string{domain}, Mono: e.Domain != 0},
 			{Label: "Note", Lines: []string{orDash(e.Note)}},
 			{Label: "Added", Lines: []string{e.Added.Local().Format("2006-01-02")}, Mono: true},
 		}
 		row := FilterRow{
 			Value:  e.Value,
+			Domain: domain,
 			Remove: RowAction{Label: "Remove", Post: inboundFilterLists + "/" + id + "/delete", Danger: true},
 		}
 		if e.Hits > 0 {
@@ -189,9 +222,40 @@ func (p *FilterLists) WithEntries(entries []FilterEntryInput) *FilterLists {
 
 // WithForm sets what the add form shows. The handler passes only what it has
 // checked to be a list and a kind the form offers, or what was submitted to a
-// form it is showing again.
-func (p *FilterLists) WithForm(list, kind, value, note string) *FilterLists {
+// form it is showing again; the pick is the Applies to group.
+func (p *FilterLists) WithForm(list, kind, value, note string, pick DomainPick) *FilterLists {
 	p.List, p.Kind, p.Value, p.Note = list, kind, value, note
+	p.Picker = SheetChecks{
+		ID:    "pick-domains",
+		Tag:   Tag{Label: "applies to"},
+		Title: "Which domains",
+		Checks: []CheckRow{{
+			Name: "all_domains", Checked: pick.All,
+			Label: Rich(Strong("All domains"), ", including ones added later"),
+		}},
+		Help: Rich("With ", Inline{Text: "All", Em: true}, " ticked the single domains are ignored."),
+	}
+	for _, d := range pick.Domains {
+		ticked := false
+		for _, id := range pick.IDs {
+			if id == d.ID {
+				ticked = true
+				break
+			}
+		}
+		p.Picker.Checks = append(p.Picker.Checks, CheckRow{
+			Name: "domain_ids", Value: strconv.FormatInt(d.ID, 10), Checked: ticked,
+			Label: Plain(d.Name),
+		})
+	}
+	switch {
+	case pick.All:
+		p.PickedLabel = "All domains"
+	case len(pick.IDs) == 1:
+		p.PickedLabel = "1 domain"
+	default:
+		p.PickedLabel = plural(int64(len(pick.IDs)), "domain", "domains")
+	}
 	return p
 }
 

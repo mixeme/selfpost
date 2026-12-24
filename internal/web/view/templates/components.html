@@ -167,6 +167,15 @@
 {{if .Help}}<p class="help">{{template "inline" .Help}}</p>
 {{end}}</div>{{end}}
 
+{{/* ---- sheet_checks
+
+     sheet_checks (input: SheetChecks) is the sheet that holds a tick box per
+     choice: the filter lists' domain picker. It is the same overlay the
+     entry rows open; the boxes belong to the form around it. */}}
+{{define "sheet_checks"}}<div class="sp-sheet" id="{{.ID}}" popover><div class="sp-sheet-in"><div class="sp-sheet-head">{{template "tag" .Tag}}<h2>{{.Title}}</h2><button type="button" popovertarget="{{.ID}}" popovertargetaction="hide" aria-label="Close"><i class="ti ti-x"></i></button></div><div class="sp-sheet-body">{{range .Checks}}
+<div class="field"><label class="checkbox"><input type="checkbox" name="{{.Name}}" value="{{.Value}}"{{if .Checked}} checked{{end}}> {{template "inline" .Label}}</label></div>{{end}}{{if .Help}}
+<p class="help">{{template "inline" .Help}}</p>{{end}}</div></div></div>{{end}}
+
 {{/* ---- switch_row
 
      switch_row (input: SwitchRow) is a label and an on/off switch that is
