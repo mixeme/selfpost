@@ -118,6 +118,16 @@ Both carry the add form's selector (Note and Applies to share a row of two
 equal fields) and the popover sheets' *Domain* row. `render-lists-*.html`
 are the render copies; the variant transforms are recorded here.
 
+## The multi-domain pick: two fixes for the ragged pair (round 9)
+
+The owner on the Note|checkboxes pair: «Плохо. Надо либо придумать другой
+способ выбирать несколько доменов, либо придумать новую компоновку
+карточки.» Both branches are drawn, both audit-clean (732 texts,
+problems: []): Вариант 1 (`mockup-lists-pick-v1.png`) - the domain picks
+on one line beside Note (the pair stands even, help under each);
+Вариант 2 (`mockup-lists-pick-v2.png`) - new box layout: Note joins the
+top row as its fourth field and Applies to takes its own full-width line.
+
 ## Status
 
 Awaiting the owner's ok on the restored frame 4 (the facts box and the
