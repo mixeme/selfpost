@@ -151,13 +151,8 @@ security@lists.example.org</textarea></div>
               <div class="sp-box-body">
                 <p class="mb-3">This domain's mail goes to the upstream unfiltered.</p>
                 <form class="sp-form" method="post" action="#">
-                  <div class="field"><label class="label" for="antispam">Spam filter for this domain</label>
-                    <div class="control"><div class="select is-fullwidth"><select id="antispam" name="antispam">
-                      <option>On</option>
-                      <option selected>Off</option>
-                    </select></div></div>
-                    <p class="help">Off passes this domain's mail to the upstream unfiltered. The filter itself is a server setting — its engine and its down behaviour are shown on <a href="in-domains.html">Inbound domains</a>.</p></div>
-                  <button type="submit" class="button is-primary">Save spam filter</button>
+                  <div class="field"><div class="sp-switch-row"><label class="label" for="antispam">Spam filter for this domain</label><button type="submit" id="antispam" class="sp-switch" name="antispam" value="on" aria-pressed="false"><span class="sp-switch-track"><span class="sp-switch-knob"></span></span><span class="sp-switch-text">Off</span></button></div>
+                    <p class="help">Off passes this domain's mail to the upstream unfiltered. The filter itself is a server setting.</p></div>
                 </form>
               </div>
             </div>
