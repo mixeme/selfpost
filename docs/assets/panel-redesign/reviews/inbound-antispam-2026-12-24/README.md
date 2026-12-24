@@ -79,7 +79,25 @@ Superseded earlier frames kept in git: the round-3 pair-row layout
 navbar dropdowns — drawn when "меню" was misread), the long-option
 dropdowns of round 3.
 
+## The batch for approval (round 6, 2026-12-24)
+
+The owner asked to see the whole batch at once. The set is:
+
+| # | Frame | The change it carries |
+|---|---|---|
+| 1 | `mockup-in-domain-1400.png` | Inbound › Domain: the two closed stacks; card 04 with the switch row |
+| 2 | `mockup-in-domain-filter-box.png` | The card, On: the sentence, the label with the switch beside it, the help line |
+| 3 | `mockup-in-domain-filter-off.png` | The card, Off: tag `off`, the unfiltered sentence, the switch off |
+| 4 | `mockup-in-domains-variant1.png` | Inbound › Domains: box 03 with the server's filter facts |
+| 5 | `mockup-help-filter-topic.png` | The Help topic *Spam filter*, rewritten for the switch and the opt-out |
+
+Superseded by the switch: the dropdown frames (`mockup-in-domain-filter-select.png`,
+the round-4 On/Off select). The switch's knob/track look and its row are a
+proposal until the design commit formalizes them.
+
 ## Status
 
-Awaiting the owner's ok. Implementation follows the ok: the template, the
-On/Off form and the toggle reshaping of migration 0017's columns.
+Awaiting the owner's ok on the batch. Implementation follows the ok: the
+design commit (`sp-switch` + the row in theme.css, the components page),
+then the template, the form and the toggle reshaping of migration 0017's
+columns.
