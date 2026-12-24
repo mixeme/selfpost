@@ -25,13 +25,16 @@
                 <div class="control"><input class="input sp-mono" id="value" name="value" placeholder="promo@bulk.example" autocomplete="off" autocapitalize="none" spellcheck="false" required></div></div>
             </div>
           </div>
-          <div class="field"><label class="label" for="note">Note</label>
-            <div class="control"><input class="input" id="note" name="note" placeholder="Why — for whoever reads this list next year"></div></div>
-          <div class="field"><label class="label">Applies to</label>
-            <div class="field"><label class="checkbox"><input type="checkbox" name="all_domains"> <strong>All domains</strong>, including ones added later</label></div>
-            <div class="field"><label class="checkbox"><input type="checkbox" name="domain_ids" checked> lists.example.org</label></div>
-            <div class="field"><label class="checkbox"><input type="checkbox" name="domain_ids" checked> acme.io</label></div>
-            <p class="help">With <em>All</em> ticked the single domains are ignored; an entry saved with several ticks becomes one entry per domain.</p>
+          <div class="sp-pair">
+            <div class="field"><label class="label" for="note">Note</label>
+              <div class="control"><input class="input" id="note" name="note" placeholder="Why — for whoever reads this list next year"></div>
+              <p class="help">Kept for whoever reads this list next year.</p></div>
+            <div class="field"><label class="label">Applies to</label>
+              <div class="field"><label class="checkbox"><input type="checkbox" name="all_domains"> <strong>All domains</strong>, including ones added later</label></div>
+              <div class="field"><label class="checkbox"><input type="checkbox" name="domain_ids" checked> lists.example.org</label></div>
+              <div class="field"><label class="checkbox"><input type="checkbox" name="domain_ids" checked> acme.io</label></div>
+              <p class="help">With <em>All</em> ticked the single domains are ignored; an entry saved with several ticks becomes one entry per domain.</p>
+            </div>
           </div>
           <button type="submit" class="button is-primary"><i class="ti ti-plus"></i>Add entry</button>
         </form>
