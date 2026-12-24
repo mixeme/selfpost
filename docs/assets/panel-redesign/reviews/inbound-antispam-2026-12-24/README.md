@@ -41,6 +41,9 @@ Round 5's answer (2026-12-24): **Вариант 1**, «но не ставить 
 отдельную строку» — the switch now shares the label's row (label left,
 switch and its state right), as a settings row. `mockup-in-domain-filter-v1-switch.png`
 is redrawn so; the separate label+switch lines of the first take are gone.
+Round 5's second word (2026-12-24): «большая дырка между подписью и
+ползунком — ставить рядом» — the row no longer spreads; the label and the
+switch stand adjacent, the state word after the knob.
 The switch's knob/track look and the row remain a proposal until the design
 commit formalizes them (`sp-switch` + the row in `theme.css`, shown on the
 components page).

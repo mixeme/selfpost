@@ -3,7 +3,7 @@
 4f130a5b8b22aaac28496b98c24cc6ac42553f1a7a6f858e6ad097bb463b077d *mockup-in-domain-filter-box.png
 38bf03672bb78b8f4fac8890b304e16ccb3d5d3634239a18ae4da14e665921f3 *mockup-in-domain-filter-off.png
 297504e16f52a067aa30e8a33a1399e990825e2b51320ac3d1c4bcbff4cfbd3a *mockup-in-domain-filter-select.png
-600bb6948c15b429a78412024e7da043aee366f5a1920be3e061aa59b2c0aa99 *mockup-in-domain-filter-v1-switch.png
+cd9cc0113c94f9135e122dec29bcd4e36d51c006695b9cc6f5ce92643329cd14 *mockup-in-domain-filter-v1-switch.png
 46d94a8041f21871163feb7014ad50cfa85db553221c442cdfa3aa462aab6152 *mockup-in-domain-filter-v2-segmented.png
 f27f40e13e86499e2c68497370074665029598bd4bffc1bdb5ab3e41aeec0ae2 *mockup-in-domains-variant1.png
 bfdd9cf9d34879acd0b9b01dbf0febbe2f6ae364f0cb1c2bcbc4b3dfa7ff0cb5 *mockup-menus-open.png
