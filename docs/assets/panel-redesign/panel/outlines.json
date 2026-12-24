@@ -143,22 +143,34 @@
     },
     {
      "is-9": [
-      "box[MX record]:record",
       {
        "columns": [
         {
          "is-6": [
-          "box[Upstream]:body"
+          "box[MX record]:record"
          ]
         },
         {
          "is-6": [
-          "box[Valid recipients]:body"
+          "box[Upstream]:body"
          ]
         }
        ]
       },
-      "box[Spam filter]:body"
+      {
+       "columns": [
+        {
+         "is-6": [
+          "box[Valid recipients]:body"
+         ]
+        },
+        {
+         "is-6": [
+          "box[Spam filter]:body"
+         ]
+        }
+       ]
+      }
      ]
     }
    ]
@@ -167,7 +179,8 @@
  "in-domains": [
   "head",
   "box[Add a domain]:body",
-  "box[Domains]:table"
+  "box[Domains]:table",
+  "box[Spam filter]:body"
  ],
  "in-filter-lists": [
   "head",
