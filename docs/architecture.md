@@ -998,7 +998,7 @@ is one layout and one way to render.
   (a status → Bulma's tag classes, once), `wbr_at` (a break after the `@` in a
   table cell). A page that needs a component the kit lacks is a design change
   made in the mockups first
-  ([plans/panel-redesign.md](plans/panel-redesign.md) § The contract).
+  ([panel-redesign.md](panel-redesign.md) § The contract).
 - **Help.** [help.go](../internal/web/view/help.go) is the Help page's data:
   topics grouped by section of the panel. A box's head links to its topic with
   `Box.Help` (`/help#<topic>`), and the page lists only the
@@ -1029,7 +1029,7 @@ the CI step
 [design-first](../.github/scripts/design-first.sh) rejects a commit that
 changes a guard together with the code it judges, and a template that is
 the same as one from history, whitespace aside. The design contract and the process
-are in [plans/panel-redesign.md](plans/panel-redesign.md) § Enforcement.
+are in [panel-redesign.md](panel-redesign.md) § Enforcement.
 
 ### Security headers, CSP and scripts
 

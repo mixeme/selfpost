@@ -70,8 +70,8 @@ answers «почему» in two lines; a "not planned" list is not a parking lot
   the routes and a guard still encodes the old state, the guard may be updated
   in a separate commit that quotes that decision and touches nothing else.
 - No box or text that only fills space. When one defect is found, measure all
-  screens and fix the cause
-  ([docs/plans/panel-redesign.md](docs/plans/panel-redesign.md)).
+screens and fix the cause
+([docs/panel-redesign.md](docs/panel-redesign.md)).
 
 ## Release policy
 

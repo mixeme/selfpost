@@ -1,7 +1,7 @@
 package view
 
 // The typed input of every partial in templates/components.html, and of the
-// shell in templates/layout.html (docs/plans/panel-redesign.md § Component kit).
+// shell in templates/layout.html (docs/panel-redesign.md § Component kit).
 // A partial's input is part of its definition: components.html documents the
 // look, this file the data. A page template passes one of these structs to its
 // partial — it never assembles the input with dict — and the handler (or a

@@ -8,7 +8,7 @@ When you add or review a migration, update this file in the same change.
 `internal/store/store.go` (`migrate()`).
 
 **Related:** [architecture.md](architecture.md) § Persistence;
-[plans/panel-redesign.md](plans/panel-redesign.md) § No compatibility;
+[panel-redesign.md](panel-redesign.md) § No compatibility;
 [development.md](development.md) § Documentation.
 
 ---

@@ -462,7 +462,7 @@ only then touch `internal/web`. CI enforces the order with `design-first`
 ([.github/scripts/design-first.sh](../.github/scripts/design-first.sh)): a commit
 that changes the mockups, a guard or the script touches nothing else under
 `internal/web/`, and a template that returns from git history is refused.
-[plans/panel-redesign.md](plans/panel-redesign.md) § The contract and
+[panel-redesign.md](panel-redesign.md) § The contract and
 § Enforcement have the full rules.
 
 **A drawn screen that is not built has a row.** A screen the mockups draw and

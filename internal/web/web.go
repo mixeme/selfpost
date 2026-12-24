@@ -235,7 +235,7 @@ func (s *Server) muxes() (public, authed *http.ServeMux) {
 
 	authed = http.NewServeMux()
 	// A URL reads like the menu: /<group>/<page>, an entity under its list, an
-	// action under the thing it changes (docs/plans/panel-redesign.md §
+	// action under the thing it changes (docs/panel-redesign.md §
 	// Routes). The pre-2.0 paths are gone, not redirected.
 	authed.HandleFunc("GET /{$}", s.redirectHome)
 	authed.HandleFunc("GET /help", h.HandleHelp)
