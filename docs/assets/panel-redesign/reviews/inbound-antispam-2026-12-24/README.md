@@ -1,68 +1,61 @@
-# The per-domain spam filter opt-out on Inbound › Domain
+# The spam filter card rework and where the server's state lives
 
 Date: 2026-12-24. Task: the 2026-12-24 inbound work, second of the agreed
-order — a domain's own say in spam filtering. The draft frame of the previous
-session (`dev/render2/page.png`, uncommitted) gave each domain a filter
-address and a down action of its own; this frame shows what replaces them and
-why.
+order — a domain's own say in spam filtering. Second round of frames: the
+owner's word on the first round (2026-12-24) was that a per-domain setting
+makes the whole card wrong as drawn ("всю карточку надо теперь целиком
+переработать. Иначе её тексты вводят в заблуждение"), and that the server's
+spam-filter state belongs on a page of its own — "либо overview для inbound,
+либо на страницу про весь сервер" — plus the menus were not shown.
+
+## What these frames settle, and what they do not
+
+Settled by the owner's word and drawn here: box 04 of Inbound › Domain holds
+only the domain's own setting — what happens to this domain's mail and the
+one control that changes it. The server facts (engine, down behaviour, where
+the lists are) leave the card.
+
+Open, and the question asked: which page carries those server facts.
+Вариант 1 — Inbound › Domains, box 03 under the table. Вариант 2 —
+Server › Health, card 12 at the end of the right stack. The domain page and
+its card are the same in both.
 
 ## Basis
 
-- Mockups changed by the design commit: `panel/src/in-domain.html` (box 04
-  *Spam filter*) and `panel/src/help.html` (the *Spam filter* topic). Built
-  copies beside them.
-- Why no filter address or down action per domain: Postfix attaches
-  `smtpd_milters` to the port's smtpd service and `default_action` to the
-  chain entry (`build/postfix-config.sh` writes the chain for the service
-  only), and an earlier milter's accept does not shorten the chain —
-  Postfix 3.10.13, `src/milter/milter.c:563` `milter_message()` walks the
-  list until a non-null reply, and `src/milter/milter8.c:1186-1209`
-  `SMFIR_CONTINUE` and `SMFIR_ACCEPT` both break with `def_reply`, null
-  outside an error. A per-domain address would take a dispatcher milter that
-  proxies to per-domain downstreams; that option is priced for the owner.
-- The opt-out the form saves is enforced by the antispam sidecar over the
-  maps under `/data/antispam` — the same files the filter lists use. The
-  down behaviour stays the server's and covers opted-out domains too; the
-  Help topic says so.
-- The form carries `sp-form mt-4`, the Account page's way of separating two
-  blocks in one box body.
-- `outlines.json` is unchanged: the box keeps one body,
-  `box[Spam filter]:body`, so `check.py` passes without `--write` and the
-  outline guard sees the same skeleton.
+- The card rework supersedes design commit `1bd9ab2` (its facts moved out);
+  the mockup edits of this round are not committed yet — the design commit
+  comes with the owner's choice, `check.py --write` and the Help topic's
+  text.
+- The card: the state sentence ("This domain's mail is screened by the
+  server's spam filter before it goes on to the upstream"; the opted-out
+  state reads "…goes to the upstream unfiltered"), the select *As on the
+  server / Passed to the upstream unfiltered*, and a help line that keeps
+  the engine and the down behaviour the server's.
+- The side menu keeps its four entries; the *Spam filter* tag now reads the
+  **domain's** state, not the server's.
+- `mockup-menus-open.png`: the render copy has one injected rule that
+  displays the navbar dropdowns (`display: block` on `.navbar-dropdown`) so
+  the menu contents can be seen at all; the copy is not a source of truth.
+- `outlines.json` is stale in the worktree (both variant pages gained a
+  box); it is rewritten in the design commit of the chosen variant only.
 
-## The frame
+## The frames
 
 | File | What | SHA-256 |
 |---|---|---|
-| `mockup-in-domain-1400.png` | Inbound › Domain at a 1400 px window, 2× scale, light theme: the whole page with the opt-out form in box 04 | `f8d64ffbedcdaffc8f460e50081fbdf7bebffad58c6dbe6c932a39ab9429f552` |
-| `mockup-in-domain-filter-box.png` | Box 04 alone, cropped from the 1400 frame: the three server facts, then the form | `4400c3018de51a7d200fd5021d7c0dec31b2cc32aeb86857ce867d013909a69b` |
+| `mockup-in-domain-1400.png` | Inbound › Domain, 1400 px, 2×: the reworked card 04 and the side menu | see `hashes.txt` |
+| `mockup-in-domain-filter-box.png` | Card 04 alone, cropped from the frame above | see `hashes.txt` |
+| `mockup-menus-open.png` | The navbar with every dropdown open: Outbound, Inbound, Server, admin | see `hashes.txt` |
+| `mockup-in-domains-variant1.png` | **Вариант 1** — Inbound › Domains with box 03 *Spam filter* under the table | see `hashes.txt` |
+| `mockup-health-variant2.png` | **Вариант 2** — Server › Health with card 12 *Spam filter* in the right stack | see `hashes.txt` |
 
-Render: headless Edge, the built `panel/in-domain.html` with its four
-stylesheet links rewritten to local `file:///` copies (vendored Bulma 1.0.4,
-Tabler 3.49.0, `shared/brand.css`, `panel/theme.css`); the rewritten page is
-kept beside the frame as `render-in-domain.html` and is not a source of
-truth.
+`hashes.txt` beside this file carries the SHA-256 of every frame PNG.
 
-```
-msedge.exe --headless=new --disable-gpu --hide-scrollbars \
-  --force-device-scale-factor=2 --window-size=1400,1600 \
-  --screenshot=…/mockup-in-domain-1400.png file:///…/render-in-domain.html
-```
-
-## What the frame shows, and what it does not
-
-Shows: the form where it sits under the server facts, the fact wording
-"unless it opts out below", the help line that keeps the address and the
-down behaviour the server's, and the box's own help link. The Help topic's
-new text is not in this frame; it is in the design commit.
-
-Does not show: any state of the running container — this is a mockup
-render. The select shows the default state (*As on the server*); the
-opted-out state is the same control with *Passed to the upstream unfiltered*
-chosen.
+Render: headless Edge over the built mockup pages with their four stylesheet
+links rewritten to local `file:///` copies (vendored Bulma 1.0.4, Tabler
+3.49.0, `shared/brand.css`, `panel/theme.css`); the rewritten pages are kept
+beside the frames as `render-*.html` and are not sources of truth.
 
 ## Status
 
-Awaiting the owner's ok. Nothing is implemented yet: the columns saved by
-the earlier code stay until the implementation reshapes them to the toggle
-this frame draws.
+Awaiting the owner's choice of variant. Nothing is implemented yet.

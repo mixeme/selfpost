@@ -151,20 +151,16 @@ security@lists.example.org</textarea></div>
         </div>
 
         <div class="box" id="filter">
-          <div class="sp-box-head"><span class="sp-no">04</span><h2>Spam filter</h2><div class="sp-end"><span class="tag is-success is-light">on</span></div><a class="sp-help" href="help.html#filter" title="The filter and this domain's opt-out"><i class="ti ti-help-circle"></i></a></div>
+          <div class="sp-box-head"><span class="sp-no">04</span><h2>Spam filter</h2><div class="sp-end"><span class="tag is-success is-light">on</span></div><a class="sp-help" href="help.html#filter" title="This domain's spam filtering"><i class="ti ti-help-circle"></i></a></div>
           <div class="sp-box-body">
-            <dl class="sp-facts">
-              <div><dt>Applies to</dt><dd>Every inbound domain of this server, unless it opts out below</dd></div>
-              <div><dt>Filter</dt><dd class="sp-mono">inet:antispam:11332</dd></div>
-              <div><dt>If the filter is down</dt><dd>Mail is accepted unfiltered</dd></div>
-            </dl>
-            <form class="sp-form mt-4" method="post" action="#">
+            <p class="mb-3">This domain's mail is screened by the server's spam filter before it goes on to the upstream.</p>
+            <form class="sp-form" method="post" action="#">
               <div class="field"><label class="label" for="antispam">Spam filter for this domain</label>
                 <div class="control"><div class="select is-fullwidth"><select id="antispam" name="antispam">
                   <option selected>As on the server</option>
                   <option>Passed to the upstream unfiltered</option>
                 </select></div></div>
-                <p class="help">The filter address and what happens when it is down are server settings.</p></div>
+                <p class="help">The filter itself is a server setting — its engine and its down behaviour are not per-domain.</p></div>
               <button type="submit" class="button is-primary">Save spam filter</button>
             </form>
           </div>
