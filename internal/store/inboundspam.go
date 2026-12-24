@@ -458,22 +458,27 @@ var ErrSpamListEntryNotFound = errors.New("filter list entry not found")
 
 // SpamListEntry is one allow or deny entry for the external filter. Value is
 // stored normalised by the caller (internal/inbound), which is what makes the
-// uniqueness of an entry on its list mean anything.
+// uniqueness of an entry on its list mean anything. DomainID is the inbound
+// domain the entry applies to, or zero for every domain (owner, 2026-12-24):
+// an entry for a domain is matched by the filter only for mail addressed to
+// that domain.
 type SpamListEntry struct {
-	ID        int64
-	List      string
-	Kind      string
-	Value     string
-	Note      string
-	CreatedAt time.Time
+	ID           int64
+	List         string
+	Kind         string
+	Value        string
+	Note         string
+	DomainID     int64
+	CreatedAt    time.Time
 }
 
 // AddSpamListEntry inserts an entry. The caller must have validated it.
-func (s *Store) AddSpamListEntry(list, kind, value, note string) (SpamListEntry, error) {
+// domainID is the inbound domain the entry applies to, or 0 for every domain.
+func (s *Store) AddSpamListEntry(list, kind, value, note string, domainID int64) (SpamListEntry, error) {
 	now := time.Now().UTC()
 	res, err := s.db.Exec(
-		"INSERT INTO inbound_spam_list (list_type, entry_type, value, note, created_at) VALUES (?, ?, ?, ?, ?)",
-		list, kind, value, note, now.Format(time.RFC3339),
+		"INSERT INTO inbound_spam_list (list_type, entry_type, value, note, created_at, inbound_domain_id) VALUES (?, ?, ?, ?, ?, ?)",
+		list, kind, value, note, now.Format(time.RFC3339), nullableDomainID(domainID),
 	)
 	if err != nil {
 		if isUniqueViolation(err) {
@@ -485,14 +490,24 @@ func (s *Store) AddSpamListEntry(list, kind, value, note string) (SpamListEntry,
 	if err != nil {
 		return SpamListEntry{}, fmt.Errorf("filter list entry id: %w", err)
 	}
-	return SpamListEntry{ID: id, List: list, Kind: kind, Value: value, Note: note, CreatedAt: now.Truncate(time.Second)}, nil
+	return SpamListEntry{ID: id, List: list, Kind: kind, Value: value, Note: note, DomainID: domainID, CreatedAt: now.Truncate(time.Second)}, nil
+}
+
+// nullableDomainID stores 0 as SQL NULL: "every domain" and the absence of a
+// domain are the same thing in the table.
+func nullableDomainID(id int64) any {
+	if id == 0 {
+		return nil
+	}
+	return id
 }
 
 // ListSpamListEntries returns every entry of both lists: by list, then kind,
-// then value.
+// then value. Entries with DomainID zero apply to every domain; otherwise the
+// entry applies to that inbound domain only.
 func (s *Store) ListSpamListEntries() ([]SpamListEntry, error) {
 	rows, err := s.db.Query(
-		"SELECT id, list_type, entry_type, value, note, created_at FROM inbound_spam_list ORDER BY list_type, entry_type, value")
+		"SELECT id, list_type, entry_type, value, note, COALESCE(inbound_domain_id, 0), created_at FROM inbound_spam_list ORDER BY list_type, entry_type, value")
 	if err != nil {
 		return nil, fmt.Errorf("list inbound_spam_list: %w", err)
 	}
@@ -501,7 +516,7 @@ func (s *Store) ListSpamListEntries() ([]SpamListEntry, error) {
 	for rows.Next() {
 		var e SpamListEntry
 		var created string
-		if err := rows.Scan(&e.ID, &e.List, &e.Kind, &e.Value, &e.Note, &created); err != nil {
+		if err := rows.Scan(&e.ID, &e.List, &e.Kind, &e.Value, &e.Note, &e.DomainID, &created); err != nil {
 			return nil, fmt.Errorf("scan inbound_spam_list: %w", err)
 		}
 		e.CreatedAt, _ = time.Parse(time.RFC3339, created)
@@ -530,8 +545,8 @@ func (s *Store) DeleteSpamListEntry(id int64) error {
 // FT8).
 func (s *Store) RestoreSpamListEntry(e SpamListEntry) error {
 	_, err := s.db.Exec(
-		"INSERT INTO inbound_spam_list (id, list_type, entry_type, value, note, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-		e.ID, e.List, e.Kind, e.Value, e.Note, e.CreatedAt.UTC().Format(time.RFC3339))
+		"INSERT INTO inbound_spam_list (id, list_type, entry_type, value, note, created_at, inbound_domain_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
+		e.ID, e.List, e.Kind, e.Value, e.Note, e.CreatedAt.UTC().Format(time.RFC3339), nullableDomainID(e.DomainID))
 	if err != nil {
 		return fmt.Errorf("restore inbound_spam_list: %w", err)
 	}
