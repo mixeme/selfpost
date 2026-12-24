@@ -37,6 +37,14 @@ the control is a submit, not a JS hook. Two honest shapes are drawn:
 
 Both keep the state sentence and the help line. Nothing is implemented yet.
 
+Round 5's answer (2026-12-24): **Вариант 1**, «но не ставить его на
+отдельную строку» — the switch now shares the label's row (label left,
+switch and its state right), as a settings row. `mockup-in-domain-filter-v1-switch.png`
+is redrawn so; the separate label+switch lines of the first take are gone.
+The switch's knob/track look and the row remain a proposal until the design
+commit formalizes them (`sp-switch` + the row in `theme.css`, shown on the
+components page).
+
 ## The frames
 
 | File | What | SHA-256 |

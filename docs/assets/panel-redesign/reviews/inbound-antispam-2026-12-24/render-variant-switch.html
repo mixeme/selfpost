@@ -2,11 +2,13 @@
 <html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
-<style>.sp-switch{position:relative;display:inline-block;width:3.4rem;height:1.95rem;border-radius:1rem;border:1px solid #c4c8cd;background:#e6e8ec;padding:0;cursor:pointer;vertical-align:middle}
-.sp-switch .sp-switch-knob{position:absolute;top:2px;left:2px;width:1.5rem;height:1.5rem;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3)}
-.sp-switch.is-on{background:rgb(122,59,46);border-color:rgb(122,59,46)}
+<style>.sp-switch-row{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+.sp-switch{display:inline-flex;align-items:center;gap:.55rem;background:none;border:0;padding:0;cursor:pointer}
+.sp-switch-track{position:relative;display:inline-block;width:3.4rem;height:1.95rem;border-radius:1rem;border:1px solid #c4c8cd;background:#e6e8ec}
+.sp-switch-knob{position:absolute;top:2px;left:2px;width:1.5rem;height:1.5rem;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.sp-switch.is-on .sp-switch-track{background:rgb(122,59,46);border-color:rgb(122,59,46)}
 .sp-switch.is-on .sp-switch-knob{left:calc(100% - 1.5rem - 2px)}
-.sp-switch-text{position:absolute;left:calc(100% + .55rem);top:0;line-height:1.95rem;font-weight:600}</style><meta name="viewport" content="width=device-width, initial-scale=1">
+.sp-switch-text{font-weight:600}</style><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>lists.example.org · Inbound domains · SelfPost</title>
 <link rel="stylesheet" href="file:///D:/Local/Git/selfpost/internal/web/view/static/bulma.min.css">
 <link rel="stylesheet" href="file:///D:/Local/Git/selfpost/internal/web/view/static/tabler-icons.css">
@@ -155,8 +157,7 @@ security@lists.example.org</textarea></div>
               <div class="sp-box-body">
                 <p class="mb-3">This domain's mail is screened by the server's spam filter before it goes on to the upstream.</p>
                 <form class="sp-form" method="post" action="#">
-                  <div class="field"><label class="label">Spam filter for this domain</label>
-                    <div class="control"><button type="submit" class="sp-switch is-on" name="antispam" value="off" aria-pressed="true"><span class="sp-switch-knob"></span><span class="sp-switch-text">On</span></button></div>
+                  <div class="field"><div class="sp-switch-row"><label class="label">Spam filter for this domain</label><button type="submit" class="sp-switch is-on" name="antispam" value="off" aria-pressed="true"><span class="sp-switch-track"><span class="sp-switch-knob"></span></span><span class="sp-switch-text">On</span></button></div>
                     <p class="help">Off passes this domain's mail to the upstream unfiltered. The filter itself is a server setting — its engine and its down behaviour are shown on <a href="in-domains.html">Inbound domains</a>.</p></div>
                 </form>
               </div>
