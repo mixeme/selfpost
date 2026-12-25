@@ -12,7 +12,6 @@ package e2e
 import (
 	"fmt"
 	"net"
-	"net/http"
 	"net/smtp"
 	"net/url"
 	"regexp"
@@ -64,7 +63,7 @@ func testInboundSplitVerdict(t *testing.T, sc *scenario) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if resp.StatusCode != http.StatusSeeOther {
+	if resp.StatusCode != 200 || resp.Request.URL.Path != "/inbound/filter-lists" || !strings.Contains(body, "Entry added.") {
 		t.Fatalf("deny %s: status %d, landed on %s:\n%.800s", splitSender, resp.StatusCode, resp.Request.URL.Path, body)
 	}
 
