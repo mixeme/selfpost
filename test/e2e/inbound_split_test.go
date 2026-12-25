@@ -42,13 +42,13 @@ func testInboundSplitVerdict(t *testing.T, sc *scenario) {
 	for _, form := range []url.Values{
 		{"host": {"10.77.0.11"}, "port": {"25"}, "tls_mode": {"none"}},
 		{"recipient_mode": {"list"}, "addresses": {splitRecipient}},
-		{"state": {"off"}},
+		{"antispam": {"off"}},
 	} {
 		end := "/upstream"
 		switch {
 		case form.Get("recipient_mode") != "":
 			end = "/recipients"
-		case form.Get("state") != "":
+		case form.Get("antispam") != "":
 			end = "/antispam"
 		}
 		if resp, body, err := sc.panel.postForm(base+end, form); err != nil ||
