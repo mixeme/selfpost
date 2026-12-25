@@ -450,6 +450,9 @@ func TestE2E(t *testing.T) {
 	run(true, "inbound_relay_delivers_and_refuses", func(t *testing.T) {
 		testInboundRelay(t, sc)
 	})
+	run(true, "inbound_split_verdict_per_recipient", func(t *testing.T) {
+		testInboundSplitVerdict(t, sc)
+	})
 	run(true, "inbound_bare_newline_is_one_message", func(t *testing.T) {
 		testInboundBareNewline(t, sc)
 	})

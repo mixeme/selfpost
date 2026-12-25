@@ -68,6 +68,23 @@ func writeDeployFiles(s *stack) error {
 	if err := os.WriteFile(filepath.Join(s.stageDir, "docker-compose.yml"), compose, 0o644); err != nil {
 		return err
 	}
+	// The spam filter's sidecar mounts these; like the compose file they are
+	// staged here because relative bind mounts resolve against the project
+	// directory (see above). compose.override.yml starts the sidecar from
+	// them, so the stand filters mail as an install does and the split
+	// verdicts can be checked (inbound_split_test.go).
+	if err := os.MkdirAll(filepath.Join(s.stageDir, "antispam", "rspamd"), 0o755); err != nil {
+		return err
+	}
+	for _, name := range []string{"milter_headers.conf", "multimap.conf", "rspamd.local.lua", "worker-proxy.inc"} {
+		conf, err := os.ReadFile(filepath.Join(s.repoRoot, "deploy", "antispam", "rspamd", name))
+		if err != nil {
+			return fmt.Errorf("read the filter's %s: %w", name, err)
+		}
+		if err := os.WriteFile(filepath.Join(s.stageDir, "antispam", "rspamd", name), conf, 0o644); err != nil {
+			return err
+		}
+	}
 	return os.WriteFile(filepath.Join(s.stageDir, ".env"), []byte("SELFPOST_HOSTNAME="+selfpostHostname+"\n"), 0o644)
 }
 

@@ -316,8 +316,8 @@ func testInboundRelay(t *testing.T, sc *scenario) {
 		t.Fatalf("/data/antispam/filter.key: %q, %v; want mode 644 and 65 bytes", key, err)
 	}
 
-	// No filter is attached on the stand: the row is an accept by nobody, so its
-	// reason is the engine alone.
+	// The filter is attached on this stand as on an install, so the row's
+	// reason is its verdict.
 	logRows := func(want string) []string {
 		t.Helper()
 		var rows []string
@@ -362,7 +362,7 @@ func testInboundRelay(t *testing.T, sc *scenario) {
 	rowWith(rows, "user@<wbr>"+inboundDomain, "e2e "+big, `class="tag is-success is-light" popovertarget="why-`)
 	rowWith(rows,
 		"someone@<wbr>stranger.e2e.test", "user@<wbr>"+inboundDomain, "e2e "+token,
-		`class="tag is-success is-light" popovertarget="why-`, `<th>Decided by</th><td>selfpost</td>`,
+		`class="tag is-success is-light" popovertarget="why-`, `<th>Decided by</th><td>rspamd</td>`,
 		// the way to correct it, which only the global role is given
 		`href="/inbound/filter-lists?list=deny&amp;kind=address&amp;value=someone%40stranger.e2e.test">Deny sender</a>`)
 	// A report mailed to the server's own name earlier in the run came through

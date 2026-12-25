@@ -74,6 +74,11 @@ services:
       # supervision_stops_postfix_and_gives_up waits for one give-up and
       # every start for startsecs, so the stand keeps both short.
       MILTER_WAIT_TIMEOUT: "10"
+      # The spam filter is attached as it is on an install (the sidecar
+      # below), so messages carry its verdict and the inbound journal milter
+      # can decide each recipient by its domain - inbound_split_test.go.
+      INBOUND_ANTISPAM_MILTER: "inet:antispam:11332"
+      INBOUND_ANTISPAM_MILTER_ACTION: "accept"
     ports: !override
       - "20465:465"
       - "20587:587"
@@ -110,6 +115,25 @@ services:
   # Sink-MX: accepts any inbound mail and dumps each transaction to its own
   # file under ./mail-stage, which the harness reads directly to check the
   # DKIM-Signature header the panel's signer produced.
+  # The spam filter sidecar, as deploy/antispam/docker-compose.antispam.yml
+  # starts it on an install: the milter on the compose network at 11332 (the
+  # proxy, worker-proxy.inc), the lists the panel writes in ./data/antispam,
+  # and the four files of its own configuration staged into ./antispam/rspamd
+  # (stage.go). It only marks messages - rspamd.local.lua sets no_action - so
+  # the per-recipient split is the journal milter's (internal/milter).
+  antispam:
+    image: rspamd/rspamd:4.2.2-0
+    restart: "no"
+    volumes:
+      - ./antispam/rspamd/milter_headers.conf:/etc/rspamd/local.d/milter_headers.conf:ro
+      - ./antispam/rspamd/multimap.conf:/etc/rspamd/local.d/multimap.conf:ro
+      - ./antispam/rspamd/rspamd.local.lua:/etc/rspamd/rspamd.local.lua:ro
+      - ./antispam/rspamd/worker-proxy.inc:/etc/rspamd/local.d/worker-proxy.inc:ro
+      - ./data/antispam:/etc/rspamd/selfpost:ro
+    networks:
+      e2e:
+        ipv4_address: 10.77.0.12
+
   sink:
     build:
       context: ../sink
