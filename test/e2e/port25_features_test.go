@@ -436,7 +436,8 @@ func testInboundRelay(t *testing.T, sc *scenario) {
 		return out
 	}
 	resp, body, err = sc.panel.postForm("/inbound/filter-lists", url.Values{
-		"list_type": {"deny"}, "entry_type": {"domain"}, "value": {"  @" + strings.ToUpper(spammer)}, "note": {"e2e"}})
+		"list_type": {"deny"}, "entry_type": {"domain"}, "value": {"  @" + strings.ToUpper(spammer)}, "note": {"e2e"},
+		"all_domains": {"on"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -446,13 +447,15 @@ func testInboundRelay(t *testing.T, sc *scenario) {
 	if got := denyDomain(); !strings.Contains(got, "\n"+spammer+"\n") {
 		t.Fatalf("deny_domain.map after adding %s:\n%s", spammer, got)
 	}
+	// The six list files and filter_off.map (internal/inbound/lists.go): one
+	// entry and nothing switched off is one line in one file and six at zero.
 	if got, err := h.execIn("selfpost", "sh", "-c", `cd /data/antispam && { grep -vc "^#" *.map; true; }`); err != nil ||
-		strings.Count(got, ":0") != 5 || !strings.Contains(got, "deny_domain.map:1") {
+		strings.Count(got, ":0") != 6 || !strings.Contains(got, "deny_domain.map:1") {
 		t.Fatalf("the entry is in other files than deny_domain.map (%v):\n%s", err, got)
 	}
 	// The same entry again is refused on the page, and the file still holds it once.
 	resp, body, err = sc.panel.postForm("/inbound/filter-lists", url.Values{
-		"list_type": {"deny"}, "entry_type": {"domain"}, "value": {spammer}})
+		"list_type": {"deny"}, "entry_type": {"domain"}, "value": {spammer}, "all_domains": {"on"}})
 	if err != nil {
 		t.Fatal(err)
 	}
