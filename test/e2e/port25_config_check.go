@@ -43,6 +43,11 @@ var port25Cases = []port25Case{
 		env: []string{
 			"INBOUND_RELAY_ENABLE=true",
 			"DMARC_REPORTS_ENABLE=false",
+			// env overlays these on the container's own, and the stand runs
+			// with the filter attached (compose.override.yml): say "no
+			// filter" out loud, empty as the script reads it.
+			"INBOUND_ANTISPAM_MILTER=",
+			"INBOUND_ANTISPAM_MILTER_ACTION=",
 		},
 		check: []optionCheck{
 			{param: "smtpd_sasl_auth_enable", contains: "no", wantExact: true},
@@ -69,6 +74,8 @@ var port25Cases = []port25Case{
 		env: []string{
 			"INBOUND_RELAY_ENABLE=false",
 			"DMARC_REPORTS_ENABLE=true",
+			"INBOUND_ANTISPAM_MILTER=",
+			"INBOUND_ANTISPAM_MILTER_ACTION=",
 		},
 		check: []optionCheck{
 			{param: "smtpd_recipient_restrictions", contains: "check_recipient_access,texthash:/data/postfix/dmarc_recipients,reject", wantExact: true},
@@ -81,6 +88,8 @@ var port25Cases = []port25Case{
 		env: []string{
 			"INBOUND_RELAY_ENABLE=true",
 			"DMARC_REPORTS_ENABLE=true",
+			"INBOUND_ANTISPAM_MILTER=",
+			"INBOUND_ANTISPAM_MILTER_ACTION=",
 		},
 		check: []optionCheck{
 			{param: "smtpd_recipient_restrictions", contains: "check_recipient_access,texthash:/data/postfix/dmarc_recipients,reject_unauth_destination,reject_unlisted_recipient", wantExact: true},
