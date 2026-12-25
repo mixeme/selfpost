@@ -258,7 +258,10 @@ func (s *inboundSession) record(queueID string, m envelope) milter.Response {
 		}
 	}
 
-	var kept, gone []store.InboundRecipient
+	// The refused copies are kept apart by the reason in the row: the deny
+	// list's reply (which Inbound > Filter lists counts an entry's hits by,
+	// internal/inbound, denyReplyMark) or the filter's verdict.
+	var kept, goneDeny, goneSpam []store.InboundRecipient
 	var goneRaw []string
 	alive := false
 	for _, to := range s.rcpts {
@@ -270,19 +273,27 @@ func (s *inboundSession) record(queueID string, m envelope) milter.Response {
 			alive = true
 			continue
 		}
-		// The domain's own setting decides: a switched-off domain's mail
-		// arrives as it sent it, and a switched-on one is refused a copy the
-		// filter would not let through to it - the deny list for that domain
-		// (an entry for all of them, or bound to it) or a reject verdict.
-		refused := d.InboundAntispam &&
-			(deniedAll || denied[domain] || action == "reject")
-		if refused {
-			gone = append(gone, store.InboundRecipient{Domain: domain, To: to.logged})
-			goneRaw = append(goneRaw, to.raw)
+		if !d.InboundAntispam {
+			// The domain's own setting decides: a switched-off domain's mail
+			// arrives as it sent it.
+			alive = true
+			kept = append(kept, store.InboundRecipient{Domain: domain, To: to.logged})
 			continue
 		}
-		alive = true
-		kept = append(kept, store.InboundRecipient{Domain: domain, To: to.logged})
+		// A switched-on one is refused a copy the filter would not let
+		// through to it - the deny list for that domain (an entry for all of
+		// them, or bound to it) or a reject verdict.
+		switch {
+		case deniedAll || denied[domain]:
+			goneDeny = append(goneDeny, store.InboundRecipient{Domain: domain, To: to.logged})
+			goneRaw = append(goneRaw, to.raw)
+		case action == "reject":
+			goneSpam = append(goneSpam, store.InboundRecipient{Domain: domain, To: to.logged})
+			goneRaw = append(goneRaw, to.raw)
+		default:
+			alive = true
+			kept = append(kept, store.InboundRecipient{Domain: domain, To: to.logged})
+		}
 	}
 
 	if !alive && len(s.rcpts) > 0 {
@@ -290,10 +301,10 @@ func (s *inboundSession) record(queueID string, m envelope) milter.Response {
 		// than accepted and silently emptied. The reply carries the deny
 		// list's text whenever it had a say, which the journal recognises.
 		reply := spamRefusal
-		if deniedAll || len(denied) > 0 {
+		if len(goneDeny) > 0 {
 			reply = denyRefusal
 		}
-		log.Printf("inbound-journal: %s -> all %d recipients refused: %s", s.from, len(gone), reply)
+		log.Printf("inbound-journal: %s -> all %d recipients refused: %s", s.from, len(goneRaw), reply)
 		return milter.NewResponseStr('y', "554 5.7.1 "+reply)
 	}
 	for _, raw := range goneRaw {
@@ -306,16 +317,18 @@ func (s *inboundSession) record(queueID string, m envelope) milter.Response {
 		rows     []store.InboundRecipient
 		decision string
 		upstream string
+		detail   string
 	}{
-		{kept, store.SpamDecisionAccept, store.UpstreamQueued},
-		{gone, store.SpamDecisionReject, ""},
+		{kept, store.SpamDecisionAccept, store.UpstreamQueued, base.Detail},
+		{goneDeny, store.SpamDecisionReject, "", denyRefusal},
+		{goneSpam, store.SpamDecisionReject, "", base.Detail},
 	}
 	for _, w := range writes {
 		if len(w.rows) == 0 {
 			continue
 		}
 		e := base
-		e.Decision = w.decision
+		e.Decision, e.Detail = w.decision, w.detail
 		// With no queue id (none came) the rows have no result: nothing
 		// could report one.
 		e.QueueID, e.Upstream = queueID, w.upstream

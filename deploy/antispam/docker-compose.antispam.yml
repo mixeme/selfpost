@@ -58,6 +58,9 @@ services:
       # The allow and deny lists kept in the panel: the rules, and the files
       # SelfPost writes them to.
       - ./antispam/rspamd/multimap.conf:/etc/rspamd/local.d/multimap.conf:ro
+      # The filter refuses nothing (milter no_action) - the journal milter
+      # does, per recipient.
+      - ./antispam/rspamd/rspamd.local.lua:/etc/rspamd/rspamd.local.lua:ro
       # The proxy (the milter) on the compose network, nothing else.
       - ./antispam/rspamd/worker-proxy.inc:/etc/rspamd/local.d/worker-proxy.inc:ro
       - ./data/antispam:/etc/rspamd/selfpost:ro

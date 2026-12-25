@@ -328,6 +328,7 @@ R=https://raw.githubusercontent.com/mixeme/selfpost/main/deploy
 mkdir -p antispam/rspamd && curl -o antispam/docker-compose.antispam.yml $R/antispam/docker-compose.antispam.yml \
   -o antispam/rspamd/milter_headers.conf $R/antispam/rspamd/milter_headers.conf \
   -o antispam/rspamd/multimap.conf $R/antispam/rspamd/multimap.conf \
+  -o antispam/rspamd/rspamd.local.lua $R/antispam/rspamd/rspamd.local.lua \
   -o antispam/rspamd/worker-proxy.inc $R/antispam/rspamd/worker-proxy.inc
 ```
 
@@ -1643,6 +1644,7 @@ All three files are required, each for a different reason:
 | [rspamd/worker-proxy.inc](../deploy/antispam/rspamd/worker-proxy.inc) | The milter port 11332 is closed: the fragment keeps every rspamd worker on the sidecar's loopback and this file alone puts the proxy worker on the compose network. Health shows *Spam filter* — `Connection to antispam:11332 refused`, and mail goes through unfiltered. |
 | [rspamd/milter_headers.conf](../deploy/antispam/rspamd/milter_headers.conf) | Mail is filtered and recorded, but with no verdict: no `X-Rspamd-Action` / `X-Spamd-Result` headers, and no signature. |
 | [rspamd/multimap.conf](../deploy/antispam/rspamd/multimap.conf) | The panel's allow and deny lists ([Inbound › Filter lists](#inbound-relay)) are written to `data/antispam/` but nothing reads them. |
+| [rspamd/rspamd.local.lua](../deploy/antispam/rspamd/rspamd.local.lua) | rspamd refuses spam itself, before SelfPost can judge each recipient by its own domain: its filter would take the message whole instead of one copy per recipient (see the switch, [Inbound relay](#inbound-relay)). |
 
 The milter sees the real client IP (over IPv4; see [Rate limiting — level
 1](#rate-limiting--level-1-ip-backstop) for IPv6), HELO and PTR — unlike the
@@ -1678,6 +1680,13 @@ the fragment runs rspamd with no Linux capability. Upgrading SelfPost to
 `docker compose ... up -d` recreates the sidecar.
 
 The same directory holds
+[rspamd.local.lua](../deploy/antispam/rspamd/rspamd.local.lua), one line of
+policy: the filter never refuses. Its milter reports the verdict and answers
+accept whatever the score, because SelfPost - not rspamd - decides each
+recipient by its own domain's spam filter switch and takes refused copies off
+the envelope ([Inbound > Log](#inbound-relay) shows one row per recipient).
+
+The same directory also holds
 [multimap.conf](../deploy/antispam/rspamd/multimap.conf), the rules for the
 **allow and deny lists** kept in the panel. SelfPost does not apply the lists
 itself: it writes them as six files under `data/antispam/` (`allow_ip.map`,

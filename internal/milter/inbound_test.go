@@ -459,24 +459,28 @@ func TestInboundVerdictIsPerRecipient(t *testing.T) {
 		rcpts    []string
 		wantGone []string
 		wantRows map[string]string // recipient -> decision
+		wantWhy  map[string]string // recipient -> the row's detail
 		wantCode byte              // 0 = continue
 	}{
 		{"a deny bound to one domain takes that copy only", nil, denyPair, "no action",
 			[]string{"a@" + lists, "b@" + acme},
-			[]string{"a@" + lists}, map[string]string{"a@" + lists: "reject", "b@" + acme: "accept"}, 0},
+			[]string{"a@" + lists}, map[string]string{"a@" + lists: "reject", "b@" + acme: "accept"},
+			map[string]string{"a@" + lists: denyRefusal}, 0},
 		{"a deny for all of them leaves nothing and is the reply", nil, denyAll, "no action",
 			[]string{"a@" + lists, "b@" + acme},
-			nil, nil, 'y'},
+			nil, nil, nil, 'y'},
 		{"a switched-off domain keeps its copy whatever the filter says",
 			map[string]bool{lists: true}, denyAll, "no action",
 			[]string{"a@" + lists, "b@" + acme},
 			[]string{"b@" + acme},
-			map[string]string{"a@" + lists: "accept", "b@" + acme: "reject"}, 0},
+			map[string]string{"a@" + lists: "accept", "b@" + acme: "reject"},
+			nil, 0},
 		{"a reject verdict reaches the filtered domains only",
 			map[string]bool{lists: true}, spam, "reject",
 			[]string{"a@" + lists, "b@" + acme},
 			[]string{"b@" + acme},
-			map[string]string{"a@" + lists: "accept", "b@" + acme: "reject"}, 0},
+			map[string]string{"a@" + lists: "accept", "b@" + acme: "reject"},
+			nil, 0},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			rec := &fakeInbound{
@@ -517,8 +521,10 @@ func TestInboundVerdictIsPerRecipient(t *testing.T) {
 				}
 			}
 			byTo := map[string]string{}
+			why := map[string]string{}
 			for _, r := range rec.rows {
 				byTo[r.To] = r.Decision
+				why[r.To] = r.Detail
 			}
 			if len(byTo) != len(c.wantRows) {
 				t.Fatalf("rows %v, want %v", byTo, c.wantRows)
@@ -526,6 +532,11 @@ func TestInboundVerdictIsPerRecipient(t *testing.T) {
 			for to, want := range c.wantRows {
 				if byTo[to] != want {
 					t.Errorf("row for %s: %s, want %s", to, byTo[to], want)
+				}
+			}
+			for to, want := range c.wantWhy {
+				if why[to] != want {
+					t.Errorf("row for %s says %q, want %q", to, why[to], want)
 				}
 			}
 		})
