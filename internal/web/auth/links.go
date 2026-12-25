@@ -432,16 +432,6 @@ func (m *Module) HandleConfirm(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// signedInAs reports whether the request carries a live session of userID.
-func (m *Module) signedInAs(r *http.Request, userID int64) bool {
-	token, ok := m.sessionToken(r)
-	if !ok {
-		return false
-	}
-	id, ok := m.sessions.Lookup(token)
-	return ok && id == userID
-}
-
 // loginInfo is the sign-in page's success flash for what brought the person
 // back to it.
 func loginInfo(r *http.Request) string {
