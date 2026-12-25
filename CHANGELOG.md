@@ -13,11 +13,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   one line per entry, its value or its value and the domain. The filter looks
   that key up per message (`deploy/antispam/rspamd/multimap.conf`), so an entry
   bound to one domain leaves the others' mail alone. The per-domain switch
-  decided with it: *Off* passes that domain's mail to the upstream unfiltered
-  and nothing reads the lists for it, and a message that also reaches a domain
-  still screened is screened (a sender cannot reach a filtered mailbox by
-  copying an address at a domain left out). A deny entry refuses the message
-  whatever the switch says.
+  decided with it: *Off* passes that domain's mail to the upstream unfiltered -
+  no score and no allow entry for it - and a message that also reaches a
+  domain still screened is screened (a sender cannot reach a filtered mailbox
+  by copying an address at a domain left out). A deny entry refuses the
+  message whatever the switch says.
 - **Per-domain spam filter switch** (schema 17) — each inbound domain says
   whether its mail is screened by the server's spam filter: the *Spam filter*
   card on the domain page is an On/Off switch that is itself the submit (a
