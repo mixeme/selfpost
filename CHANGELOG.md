@@ -5,37 +5,44 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+## [2.16.29] - 2026-12-25
+Migrations 0017-0018; schema 18.
+
 ### Added
 
-- **The lists reach the filter, bound to domains** (schema 18) — an entry
+- **One message, each recipient by their own domain** - the inbound journal
+  milter decides every recipient by its domain's spam filter switch and takes
+  refused copies off the envelope (`SMFIR_DELRCPT`, Postfix 3.10.13,
+  `src/milter/milter8.c:1538`): a domain switched off takes its copy as it
+  arrived - a deny entry included - and a switched-on one loses it when the
+  deny list says so or the score would refuse the message. The message itself
+  is refused only when no copy is left of it, and the copies taken off go
+  quietly (a bounce would reach a sender spam forges) as journal rows of
+  their own. rspamd marks messages and refuses nothing
+  (`deploy/antispam/rspamd/rspamd.local.lua`).
+- **The lists reach the filter, bound to domains** (schema 18) - an entry
   applies to one inbound domain or to all of them (the *Applies to* boxes of
-  Inbound › Filter lists), and the map files the spam filter reads say which:
+  Inbound > Filter lists), and the map files the spam filter reads say which:
   one line per entry, its value or its value and the domain. The filter looks
   that key up per message (`deploy/antispam/rspamd/multimap.conf`), so an entry
-  bound to one domain leaves the others' mail alone. The per-domain switch
-  decided with it: *Off* passes that domain's mail to the upstream unfiltered -
-  no score and no allow entry for it - and a message that also reaches a
-  domain still screened is screened (a sender cannot reach a filtered mailbox
-  by copying an address at a domain left out). A deny entry refuses the
-  message whatever the switch says.
-- **Per-domain spam filter switch** (schema 17) — each inbound domain says
+  bound to one domain leaves the others' mail alone.
+- **Per-domain spam filter switch** (schema 17) - each inbound domain says
   whether its mail is screened by the server's spam filter: the *Spam filter*
   card on the domain page is an On/Off switch that is itself the submit (a
   click saves, no Save button and no script), the domain table carries each
   domain's state, and the server's filter facts (engine, down behaviour, the
-  lists) sit on Inbound › Domains. The switch is stored per domain now; the
-  spam filter starts honouring it with the filter lists' domain binding
-  (schema 18), which is the next step of the same work.
-- **A confirmation link needs no session** — the link in the mail proves the
+  lists) sit on Inbound > Domains. The filter lists' domain binding and the
+  per-recipient verdict above honour it.
+- **A confirmation link needs no session** - the link in the mail proves the
   mailbox on its own, so it opens and works in any browser or device.
-- **The Inbound log refreshes itself** — like the Outbound log and the other
+- **The Inbound log refreshes itself** - like the Outbound log and the other
   log pages (the owner's rule of 2026-12-24: log pages poll by default), its
   table re-asks the fragment every few seconds with the filters and the page
   in force, and the page count under the rows follows.
 
 ### Fixed
 
-- **An entry could not be added for two domains** — the table of schema 2 kept
+- **An entry could not be added for two domains** - the table of schema 2 kept
   its unique key of the value alone under the new column, so the second
   *Applies to* tick was refused as already on the list. The unique key is the
   domain too now (schema 18 rebuilt the table around it).
