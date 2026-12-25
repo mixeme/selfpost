@@ -18,27 +18,35 @@ import (
 )
 
 // InboundStore is what the inbound journal milter needs: the journal itself
-// and the list of inbound domains, since port 25 also takes mail that is not
-// the relay's. *store.Store satisfies it; tests substitute a fake.
+// and the inbound domains with their spam filter switches, since port 25 also
+// takes mail that is not the relay's and every recipient is judged by its own
+// domain's setting. *store.Store satisfies it; tests substitute a fake.
 type InboundStore interface {
 	InsertInboundSpamMessage(e store.InboundSpamEntry, rcpts []store.InboundRecipient) error
-	IsInboundDomain(name string) (bool, error)
+	GetInboundDomainByName(name string) (store.InboundDomain, error)
 	ForgetInboundQueueID(queueID string) error
 }
 
 // inboundSession is the inbound journal milter: the last milter on port 25,
-// after the optional external filter. It writes one journal row per recipient
-// of a message that reached end-of-message - that is, one the filter did not
-// refuse; refusals never get this far and are read from mail.log instead.
+// after the optional external filter. It decides every recipient by its own
+// domain's spam filter setting (owner, 2026-12-25: «чтобы спам-фильтр работал
+// так, как выставлены настройки домена») and writes one journal row per
+// recipient of the message Postfix goes on to queue.
 //
-// Like the send-log milter it only watches: every callback continues, and
-// Postfix attaches the socket with default_action=accept, so
-// neither an error here nor the panel being down holds up inbound mail.
+// The filter refuses nothing itself (its milter runs with no_action, see
+// deploy/antispam): its verdict arrives here as headers, and a recipient
+// whose domain keeps the filter is taken off the envelope when the filter
+// would not let the message through to it - a deny entry for that domain, or
+// a reject verdict. A recipient of a domain switched off takes the message as
+// it arrived. The message itself is refused only when no recipient is left,
+// with the deny list's reply; the copies taken off go quietly (a bounce would
+// reach a sender that spam forges) and are in the journal as refusals.
 //
-// Postfix 3.10.13, src/milter/milter.c, milter_message(): the milters are asked
-// in turn while the reply is null, so one that refuses is the last asked;
-// src/milter/milter8.c, milter8_comm_error(): default_action=accept gives no
-// reply when this milter cannot answer.
+// Postfix 3.10.13, src/milter/milter.c, milter_message(): the milters are
+// asked in turn while the reply is null, so one that refuses is the last
+// asked; src/milter/milter8.c:1538, SMFIR_DELRCPT takes a recipient off at
+// end-of-message; milter8_comm_error(): default_action=accept gives no reply
+// when this milter cannot answer - a failure here never holds up mail.
 type inboundSession struct {
 	milter.NoOpMilter
 	rec InboundStore
@@ -55,13 +63,18 @@ type inboundSession struct {
 	clientIP string
 
 	from    string
-	rcpts   []string
+	rcpts   []rcptOne
 	subject string
 	action  string // X-Rspamd-Action
 	result  string // X-Spamd-Result
 	seen    bool   // any verdict header of the filter
 	sig     string // X-SelfPost-Filter
 }
+
+// rcptOne is a recipient as Postfix logs it - the journal rows find the
+// delivery lines by that spelling - and as the envelope has it: a recipient
+// is taken off the envelope the way it came, quoted local part and all.
+type rcptOne struct{ raw, logged string }
 
 func (s *inboundSession) Connect(host, family string, port uint16, addr net.IP, m *milter.Modifier) (milter.Response, error) {
 	if addr != nil {
@@ -91,11 +104,11 @@ func (s *inboundSession) MailFrom(from string, m *milter.Modifier) (milter.Respo
 func (s *inboundSession) RcptTo(rcpt string, m *milter.Modifier) (milter.Response, error) {
 	to := recipientAsLogged(rcpt)
 	for _, have := range s.rcpts {
-		if strings.EqualFold(have, to) {
+		if strings.EqualFold(have.logged, to) {
 			return milter.RespContinue, nil
 		}
 	}
-	s.rcpts = append(s.rcpts, to)
+	s.rcpts = append(s.rcpts, rcptOne{raw: rcpt, logged: to})
 	return milter.RespContinue, nil
 }
 
@@ -178,9 +191,9 @@ func (s *inboundSession) Body(m *milter.Modifier) (milter.Response, error) {
 	if !s.signed(queueID) {
 		s.seen = false
 	}
-	s.record(queueID)
+	resp := s.record(queueID, m)
 	s.reset()
-	return milter.RespContinue, nil
+	return resp, nil
 }
 
 func (s *inboundSession) Abort(m *milter.Modifier) error {
@@ -193,55 +206,155 @@ func (s *inboundSession) reset() {
 	s.action, s.result, s.seen, s.sig = "", "", false, ""
 }
 
-// record writes one row per recipient at an inbound domain, with the queue id
-// of the message and "queued" - "held" when the filter's verdict had Postfix
-// hold it (src/cleanup/cleanup_milter.c: a milter's HOLD puts the message in
-// the hold queue, which qmgr does not schedule). The message is about to be
-// queued for its upstream, and the rows are written before Postfix goes on,
-// so before any delivery line of it; older rows of a queue id Postfix uses
-// again are detached first. With no queue id (none came) the rows have no
-// result: nothing could report one. Other recipients of port 25 (a DMARC
-// report address at the server's own name) are not the relay's mail and get
-// no row. Failures are logged, never propagated.
-func (s *inboundSession) record(queueID string) {
-	e := store.InboundSpamEntry{
+// The reply the sender gets when no recipient may take the message. The deny
+// text is the one the filter lists are recognised by in the journal
+// (internal/inbound, denyReplyMark); the spam one is for a reject verdict.
+const (
+	denyRefusal = "Refused by this server's deny list"
+	spamRefusal = "Message refused by the spam filter"
+)
+
+// envelope is the one thing this milter changes of a message: a recipient
+// taken off at end-of-message (go-milter's Modifier.DeleteRecipient, one
+// SMFIR_DELRCPT packet - third_party/go-milter/modifier.go). Tests record the
+// calls; the interface keeps the session from reaching into the library's
+// Modifier for anything else.
+type envelope interface{ DeleteRecipient(string) error }
+
+// record decides every recipient by its own domain's spam filter setting and
+// writes the rows; the copies that may not take the message are taken off the
+// envelope first (Postfix 3.10.13, src/milter/milter8.c:1538, SMFIR_DELRCPT),
+// and the message itself is refused only when nothing is left of it.
+//
+// The rows: one per recipient at an inbound domain, kept and taken off alike,
+// with the queue id of the message - "queued" on the ones that go on, and
+// "held" when the filter's verdict had Postfix hold it (src/cleanup/
+// cleanup_milter.c: a milter's HOLD puts the message in the hold queue, which
+// qmgr does not schedule). Older rows of a queue id Postfix uses again are
+// detached first. With no queue id (none came) the rows have no result:
+// nothing could report one. Other recipients of port 25 (a DMARC report
+// address at the server's own name) are not the relay's mail and get no row.
+// Failures are logged, never propagated.
+func (s *inboundSession) record(queueID string, m envelope) milter.Response {
+	action, detail := "", ""
+	var deniedAll bool
+	denied := map[string]bool{}
+	if s.seen {
+		action, detail = rspamdVerdict(s.action, s.result)
+		deniedAll, denied = listDeny(s.result)
+	}
+	base := store.InboundSpamEntry{
 		ClientIP: s.clientIP,
 		From:     s.from,
 		Subject:  s.subject,
-		Decision: store.SpamDecisionAccept,
 		Engine:   store.SpamEngineSelfPost,
 	}
 	if s.seen {
-		action, detail := rspamdVerdict(s.action, s.result)
-		e.Engine, e.Detail = store.SpamEngineRspamd, detail
-		if action == "quarantine" {
-			e.Decision = store.SpamDecisionQuarantine
-		}
+		base.Engine, base.Detail = store.SpamEngineRspamd, detail
 	}
 	if queueID != "" {
-		e.QueueID, e.Upstream = queueID, store.UpstreamQueued
-		if e.Decision == store.SpamDecisionQuarantine {
-			e.Upstream = store.UpstreamHeld
-		}
 		if err := s.rec.ForgetInboundQueueID(queueID); err != nil {
 			log.Printf("inbound-journal: detach older rows of %s: %v", queueID, err)
 		}
 	}
-	var rows []store.InboundRecipient
+
+	var kept, gone []store.InboundRecipient
+	var goneRaw []string
+	alive := false
 	for _, to := range s.rcpts {
-		domain := domainOf(to)
-		ok, err := s.rec.IsInboundDomain(domain)
+		domain := domainOf(to.logged)
+		d, err := s.rec.GetInboundDomainByName(domain)
 		if err != nil {
-			log.Printf("inbound-journal: look up %s: %v", domain, err)
+			// Not a relay domain - not this journal's mail and not the
+			// filter's to judge; it goes on untouched.
+			alive = true
 			continue
 		}
-		if ok {
-			rows = append(rows, store.InboundRecipient{Domain: domain, To: to})
+		// The domain's own setting decides: a switched-off domain's mail
+		// arrives as it sent it, and a switched-on one is refused a copy the
+		// filter would not let through to it - the deny list for that domain
+		// (an entry for all of them, or bound to it) or a reject verdict.
+		refused := d.InboundAntispam &&
+			(deniedAll || denied[domain] || action == "reject")
+		if refused {
+			gone = append(gone, store.InboundRecipient{Domain: domain, To: to.logged})
+			goneRaw = append(goneRaw, to.raw)
+			continue
+		}
+		alive = true
+		kept = append(kept, store.InboundRecipient{Domain: domain, To: to.logged})
+	}
+
+	if !alive && len(s.rcpts) > 0 {
+		// Nothing is left of the message: the sender is told, once, rather
+		// than accepted and silently emptied. The reply carries the deny
+		// list's text whenever it had a say, which the journal recognises.
+		reply := spamRefusal
+		if deniedAll || len(denied) > 0 {
+			reply = denyRefusal
+		}
+		log.Printf("inbound-journal: %s -> all %d recipients refused: %s", s.from, len(gone), reply)
+		return milter.NewResponseStr('y', "554 5.7.1 "+reply)
+	}
+	for _, raw := range goneRaw {
+		if err := m.DeleteRecipient(raw); err != nil {
+			log.Printf("inbound-journal: take %s off the envelope: %v", raw, err)
 		}
 	}
-	if err := s.rec.InsertInboundSpamMessage(e, rows); err != nil {
-		log.Printf("inbound-journal: record %s -> %d recipients: %v", s.from, len(rows), err)
+
+	writes := []struct {
+		rows     []store.InboundRecipient
+		decision string
+		upstream string
+	}{
+		{kept, store.SpamDecisionAccept, store.UpstreamQueued},
+		{gone, store.SpamDecisionReject, ""},
 	}
+	for _, w := range writes {
+		if len(w.rows) == 0 {
+			continue
+		}
+		e := base
+		e.Decision = w.decision
+		// With no queue id (none came) the rows have no result: nothing
+		// could report one.
+		e.QueueID, e.Upstream = queueID, w.upstream
+		if queueID == "" {
+			e.Upstream = ""
+		}
+		if s.seen && action == "quarantine" && w.decision == store.SpamDecisionAccept {
+			e.Decision, e.Upstream = store.SpamDecisionQuarantine, store.UpstreamHeld
+		}
+		if err := s.rec.InsertInboundSpamMessage(e, w.rows); err != nil {
+			log.Printf("inbound-journal: record %s -> %d recipients: %v", s.from, len(w.rows), err)
+		}
+	}
+	return milter.RespContinue
+}
+
+// listDeny reads the filter lists' deny symbols out of the verdict: an entry
+// that applies to every domain ("all=<value>", the matched bare key) and one
+// bound to a single domain ("pair=<value>|<domain>", the matched key of the
+// pair atom - deploy/antispam/rspamd/multimap.conf). The options are what
+// milter_headers writes between brackets after a symbol's weight: routine
+// x-spamd-result's '%s(%.2f)[%s]' per symbol.
+var listDenySymbol = regexp.MustCompile(`SELFPOST_DENY_[A-Z]+\((-?[0-9.]+)\)\[([^\]]*)\]`)
+
+func listDeny(result string) (all bool, domains map[string]bool) {
+	domains = map[string]bool{}
+	for _, m := range listDenySymbol.FindAllStringSubmatch(result, -1) {
+		for _, opt := range strings.Split(m[2], ",") {
+			switch {
+			case strings.HasPrefix(opt, "all="):
+				all = true
+			case strings.HasPrefix(opt, "pair="):
+				if i := strings.LastIndexByte(opt, '|'); i > 0 {
+					domains[strings.ToLower(opt[i+1:])] = true
+				}
+			}
+		}
+	}
+	return all, domains
 }
 
 // What the journal keeps of a verdict: enough to see why, on one line.
@@ -333,8 +446,12 @@ func rspamdVerdict(actionHeader, resultHeader string) (action, detail string) {
 func ServeInbound(ctx context.Context, ln net.Listener, rec InboundStore, key string) error {
 	srv := &milter.Server{
 		NewMilter: func() milter.Milter { return &inboundSession{rec: rec, key: key} },
-		Actions:   0,                // read-only
-		Protocol:  milter.OptNoBody, // headers and end-of-message, not the body
+		// The one modification this milter makes is taking a recipient off
+		// the envelope at end-of-message (go-milter v0.4.1+third_party,
+		// milter.go, OptRemoveRcpt = SMFIF_DELRCPT; Postfix 3.10.13,
+		// src/milter/milter8.c:1538 handles it).
+		Actions:  milter.OptRemoveRcpt,
+		Protocol: milter.OptNoBody, // headers and end-of-message, not the body
 	}
 
 	go func() {

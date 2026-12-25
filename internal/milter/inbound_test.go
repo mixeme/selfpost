@@ -11,9 +11,12 @@ import (
 	"github.com/mixeme/selfpost/internal/store"
 )
 
-// fakeInbound is the journal and the inbound-domain list of one test.
+// fakeInbound is the journal and the inbound-domain list of one test: a
+// domain in domains is the relay's, and one in off has its spam filter
+// switch off (the rest have it on).
 type fakeInbound struct {
 	domains   map[string]bool
+	off       map[string]bool
 	rows      []store.InboundSpamEntry
 	insertErr error
 	lookupErr error
@@ -36,11 +39,14 @@ func (f *fakeInbound) ForgetInboundQueueID(queueID string) error {
 	return nil
 }
 
-func (f *fakeInbound) IsInboundDomain(name string) (bool, error) {
+func (f *fakeInbound) GetInboundDomainByName(name string) (store.InboundDomain, error) {
 	if f.lookupErr != nil {
-		return false, f.lookupErr
+		return store.InboundDomain{}, f.lookupErr
 	}
-	return f.domains[name], nil
+	if !f.domains[name] {
+		return store.InboundDomain{}, store.ErrInboundDomainNotFound
+	}
+	return store.InboundDomain{Name: name, InboundAntispam: !f.off[name]}, nil
 }
 
 // A header in the format of the documented rspamd sidecar, composed by hand:
@@ -421,5 +427,107 @@ func TestInboundRecipientRepeatedIsOneRow(t *testing.T) {
 	message(t, s, "sender@example.net", rcpts, nil)
 	if len(rec.rows) != 1 || rec.rows[0].To != "listed@in.example.com" {
 		t.Errorf("rows = %d (%+v), want one, spelt as first given", len(rec.rows), rec.rows)
+	}
+}
+
+// dropped records the recipients a test's message loses at end-of-message.
+type dropped struct{ to []string }
+
+func (d *dropped) DeleteRecipient(r string) error {
+	d.to = append(d.to, r)
+	return nil
+}
+
+// Every recipient is judged by its own domain's setting (owner, 2026-12-25):
+// a deny entry takes off the copies of the domains it applies to and no
+// others, a switched-off domain keeps its copy whatever the filter says, and
+// the message is refused only when nothing is left of it. The copies taken
+// off go quietly and are in the journal as refusals.
+func TestInboundVerdictIsPerRecipient(t *testing.T) {
+	const (
+		lists = "lists.example.org"
+		acme  = "acme.example"
+	)
+	denyPair := "default: False [5.90 / 15.00]; SELFPOST_DENY_FROM(0.00)[pair=spam@evil.example|" + lists + "]"
+	denyAll := "default: False [5.90 / 15.00]; SELFPOST_DENY_FROM(0.00)[all=spam@evil.example]"
+	spam := "default: True [22.00 / 15.00]; BAYES_SPAM(20.00)[100.00%]"
+	for _, c := range []struct {
+		name     string
+		off      map[string]bool
+		result   string
+		action   string
+		rcpts    []string
+		wantGone []string
+		wantRows map[string]string // recipient -> decision
+		wantCode byte              // 0 = continue
+	}{
+		{"a deny bound to one domain takes that copy only", nil, denyPair, "no action",
+			[]string{"a@" + lists, "b@" + acme},
+			[]string{"a@" + lists}, map[string]string{"a@" + lists: "reject", "b@" + acme: "accept"}, 0},
+		{"a deny for all of them leaves nothing and is the reply", nil, denyAll, "no action",
+			[]string{"a@" + lists, "b@" + acme},
+			nil, nil, 'y'},
+		{"a switched-off domain keeps its copy whatever the filter says",
+			map[string]bool{lists: true}, denyAll, "no action",
+			[]string{"a@" + lists, "b@" + acme},
+			[]string{"b@" + acme},
+			map[string]string{"a@" + lists: "accept", "b@" + acme: "reject"}, 0},
+		{"a reject verdict reaches the filtered domains only",
+			map[string]bool{lists: true}, spam, "reject",
+			[]string{"a@" + lists, "b@" + acme},
+			[]string{"b@" + acme},
+			map[string]string{"a@" + lists: "accept", "b@" + acme: "reject"}, 0},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			rec := &fakeInbound{
+				domains: map[string]bool{lists: true, acme: true},
+				off:     c.off,
+			}
+			s := inboundSessionFor(t, rec, true)
+			if _, err := s.MailFrom("spam@evil.example", mods(nil)); err != nil {
+				t.Fatal(err)
+			}
+			for _, r := range c.rcpts {
+				if _, err := s.RcptTo(r, mods(nil)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for _, h := range [][2]string{
+				{"X-Spamd-Result", c.result},
+				{"X-Rspamd-Action", c.action},
+				testSig,
+			} {
+				if _, err := s.Header(h[0], h[1], mods(nil)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			env := &dropped{}
+			resp := s.record("ABC123", env)
+			if strings.Join(env.to, ",") != strings.Join(c.wantGone, ",") {
+				t.Errorf("taken off the envelope: %v, want %v", env.to, c.wantGone)
+			}
+			if c.wantCode == 0 {
+				if _, ok := resp.(milter.Response); !ok {
+					t.Fatalf("the message should go on, got %v", resp)
+				}
+			} else {
+				msg := resp.Response()
+				if msg.Code != c.wantCode || !strings.Contains(string(msg.Data), denyRefusal) {
+					t.Fatalf("the refusal is %q (%c), want %c with %q", msg.Data, msg.Code, c.wantCode, denyRefusal)
+				}
+			}
+			byTo := map[string]string{}
+			for _, r := range rec.rows {
+				byTo[r.To] = r.Decision
+			}
+			if len(byTo) != len(c.wantRows) {
+				t.Fatalf("rows %v, want %v", byTo, c.wantRows)
+			}
+			for to, want := range c.wantRows {
+				if byTo[to] != want {
+					t.Errorf("row for %s: %s, want %s", to, byTo[to], want)
+				}
+			}
+		})
 	}
 }
