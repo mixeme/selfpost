@@ -511,8 +511,8 @@ func TestInboundVerdictIsPerRecipient(t *testing.T) {
 				t.Errorf("taken off the envelope: %v, want %v", env.to, c.wantGone)
 			}
 			if c.wantCode == 0 {
-				if _, ok := resp.(milter.Response); !ok {
-					t.Fatalf("the message should go on, got %v", resp)
+				if resp.Response().Code != byte(milter.ActContinue) {
+					t.Fatalf("the message should go on, got milter code %q", resp.Response().Code)
 				}
 			} else {
 				msg := resp.Response()
