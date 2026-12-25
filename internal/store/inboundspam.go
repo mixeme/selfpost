@@ -463,13 +463,13 @@ var ErrSpamListEntryNotFound = errors.New("filter list entry not found")
 // an entry for a domain is matched by the filter only for mail addressed to
 // that domain.
 type SpamListEntry struct {
-	ID           int64
-	List         string
-	Kind         string
-	Value        string
-	Note         string
-	DomainID     int64
-	CreatedAt    time.Time
+	ID        int64
+	List      string
+	Kind      string
+	Value     string
+	Note      string
+	DomainID  int64
+	CreatedAt time.Time
 }
 
 // AddSpamListEntry inserts an entry. The caller must have validated it.

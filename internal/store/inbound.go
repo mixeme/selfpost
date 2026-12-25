@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 )
+
 // Recipient modes for an inbound domain. Kept in sync with the CHECK constraint.
 const (
 	RecipientModeList = "list" // only explicitly listed addresses
@@ -39,16 +40,16 @@ var ErrInboundDomainNotFound = errors.New("inbound domain not found")
 // mail is passed to the upstream unfiltered. The filter itself — its engine
 // and what happens while it is down — stays the instance's setting.
 type InboundDomain struct {
-	ID             int64
-	Name           string
-	RecipientMode  string
-	Host           string
-	Port           int
-	TLSMode        string
+	ID              int64
+	Name            string
+	RecipientMode   string
+	Host            string
+	Port            int
+	TLSMode         string
 	InboundAntispam bool
-	CreatedAt      time.Time
-	RecipientCount int
-	Recipients     []string
+	CreatedAt       time.Time
+	RecipientCount  int
+	Recipients      []string
 }
 
 // AddInboundDomain inserts a new inbound domain with a default transport

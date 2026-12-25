@@ -634,12 +634,12 @@ func (l *Lists) Usage() (map[int64]Usage, error) {
 		return nil, err
 	}
 	type matcher struct {
-		id       int64
-		list     string
-		kind     string
-		value    string
-		bound    string
-		prefix   netip.Prefix
+		id     int64
+		list   string
+		kind   string
+		value  string
+		bound  string
+		prefix netip.Prefix
 	}
 	matchers := make([]matcher, 0, len(entries))
 	for _, e := range entries {

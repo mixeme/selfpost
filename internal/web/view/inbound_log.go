@@ -62,9 +62,9 @@ type InLog struct {
 	// PollURL is the address of the fragment that answers with the table again
 	// for the same filters and page: the Inbound log polls like the Outbound log.
 	PollURL string
-	Rows     []InLogRow
-	Empty    EmptyState
-	Foot     Foot
+	Rows    []InLogRow
+	Empty   EmptyState
+	Foot    Foot
 
 	filter InLogFilter
 }

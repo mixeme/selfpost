@@ -555,7 +555,10 @@ func TestMapLineIP(t *testing.T) {
 // The regexp of a number range writes the numbers as they are written in a
 // key: no leading zeros, and nothing of the range outside it.
 func TestDecimalRangeRe(t *testing.T) {
-	for _, c := range []struct{ lo, hi int; want string }{
+	for _, c := range []struct {
+		lo, hi int
+		want   string
+	}{
 		{5, 5, "5"},
 		{0, 9, "[0-9]"},
 		{0, 3, "[0-3]"},

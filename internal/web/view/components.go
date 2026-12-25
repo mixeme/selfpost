@@ -141,7 +141,7 @@ type SheetChecks struct {
 type CheckRow struct {
 	Name    string
 	Value   string
-	Label    Text
+	Label   Text
 	Checked bool
 }
 
