@@ -25,7 +25,7 @@ func TestOneTLSModePerUpstream(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
-	s := NewService(st, nullMaps{})
+	s := NewService(st, nullMaps{}, nil)
 	a, _ := s.Add("a.example")
 	b, _ := s.Add("b.example")
 	c, _ := s.Add("c.example")
@@ -77,7 +77,7 @@ func TestVerifiedTLSNeedsTheUpstreamsName(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
-	s := NewService(st, nullMaps{})
+	s := NewService(st, nullMaps{}, nil)
 	d, _ := s.Add("in.example")
 	for _, host := range []string{"10.0.0.8", "[2001:db8::25]"} {
 		var v *ValidationError

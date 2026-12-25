@@ -403,7 +403,7 @@ func serverWithTwoDomains(t *testing.T) (*Handlers, map[string]store.Domain) {
 
 	return &Handlers{
 		store:   st,
-		inbound: inbound.NewService(st, &recordingMaps{}),
+		inbound: inbound.NewService(st, &recordingMaps{}, nil),
 		view:    mustView(t),
 		cfg:     Config{Version: "test", InboundEnabled: true},
 	}, domains

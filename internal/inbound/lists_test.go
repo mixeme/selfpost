@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -155,7 +156,9 @@ func TestListsAddWritesTheMaps(t *testing.T) {
 		"allow_ip.map":     "",
 		"deny_from.map":    "billing@vendor.example",
 		"deny_domain.map":  "evil.example",
-		"deny_ip.map":      "198.51.100.0/24",
+		"deny_ip.map":      `^198\.51\.100\.[0-9]{1,3}\|[^|]*$`,
+		// No inbound domain yet: nothing is left out of the spam filter.
+		"filter_off.map": "",
 	}
 	for name, lines := range want {
 		if got := strings.Join(mapLines(t, dir, name), " "); got != lines {
@@ -425,8 +428,164 @@ func TestListsOneAddressNetworkIsTheAddress(t *testing.T) {
 	if _, err := l.Add(store.SpamListDeny, store.SpamEntryIP, "192.0.2.7/32", "", 0); !errors.Is(err, store.ErrSpamListEntryExists) {
 		t.Errorf("192.0.2.7/32 after 192.0.2.7: %v, want ErrSpamListEntryExists", err)
 	}
-	if got := strings.Join(mapLines(t, dir, "deny_ip.map"), " "); got != "192.0.2.7" {
+	if got := strings.Join(mapLines(t, dir, "deny_ip.map"), " "); got != `^192\.0\.2\.7\|[^|]*$` {
 		t.Errorf("deny_ip.map = %q", got)
+	}
+}
+
+// An entry bound to one domain is that value, the separator and the domain; an
+// entry for every domain is the bare value. The map of the domains left out of
+// the spam filter is rewritten with them.
+func TestListsBindToDomains(t *testing.T) {
+	l, st, dir := testLists(t)
+	off, err := st.AddInboundDomain("lists.example.org")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.AddInboundDomain("acme.example"); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.UpdateInboundAntispam(off.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range []struct {
+		list, kind, value string
+		domainID          int64
+	}{
+		{store.SpamListDeny, store.SpamEntryAddress, "spam@evil.example", off.ID},
+		{store.SpamListDeny, store.SpamEntryAddress, "spam@evil.example", 0},
+		{store.SpamListDeny, store.SpamEntryDomain, "evil.example", off.ID},
+		{store.SpamListDeny, store.SpamEntryIP, "192.0.2.0/24", off.ID},
+	} {
+		if _, err := l.Add(e.list, e.kind, e.value, "", e.domainID); err != nil {
+			t.Fatalf("Add(%s, %s, %q, %d): %v", e.list, e.kind, e.value, e.domainID, err)
+		}
+	}
+	want := map[string]string{
+		"deny_from.map":   "spam@evil.example spam@evil.example|lists.example.org",
+		"deny_domain.map": "evil.example|lists.example.org",
+		"deny_ip.map":     `^192\.0\.2\.[0-9]{1,3}\|lists\.example\.org$`,
+		"filter_off.map":  "lists.example.org",
+	}
+	for name, lines := range want {
+		if got := strings.Join(mapLines(t, dir, name), " "); got != lines {
+			t.Errorf("%s = %q, want %q", name, got, lines)
+		}
+	}
+
+	// A switch flipped is not a change of the lists, and LastWritten speaks of
+	// them: only filter_off.map follows.
+	before := l.LastWritten()
+	if err := st.UpdateInboundAntispam(off.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.SyncFilterOff(); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(mapLines(t, dir, "filter_off.map"), " "); got != "" {
+		t.Errorf("after the switch: filter_off.map = %q, want it empty", got)
+	}
+	if !l.LastWritten().Equal(before) {
+		t.Errorf("LastWritten moved to %v with no list change", l.LastWritten())
+	}
+}
+
+// The map key of a client is its octets and the domain the entry is bound to:
+// the four decimal octets of an IPv4 address, the thirty-two hex digits of an
+// IPv6 one (rspamd 4.2.2, src/lua/lua_ip.c, lua_ip_str_octets), both joined
+// with dots. An ip map's line is a regexp over that key, and it covers the
+// whole of the entry's network and nothing else.
+func TestMapLineIP(t *testing.T) {
+	// 2001:db8::1 and 2001:db8:: as the thirty-two nibbles of a key: the eight
+	// of "2001:0db8", then the rest of the address one nibble at a time.
+	const (
+		v6One  = "2.0.0.1.0.d.b.8.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.1"
+		v6Base = "2.0.0.1.0.d.b.8.0.0.0.0.0.0.0.0."
+	)
+	for _, key := range []string{v6One, v6Base + "7.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0"} {
+		if n := strings.Count(key, ".") + 1; n != 32 {
+			t.Fatalf("test key %q has %d nibbles, want 32", key, n)
+		}
+	}
+	// The sixteen nibbles after "2001:0db8:0000:0000": the first of them the
+	// one a /65 cuts.
+	tail := func(first string) string {
+		parts := []string{first}
+		for range 15 {
+			parts = append(parts, "0")
+		}
+		return v6Base + strings.Join(parts, ".")
+	}
+	for _, c := range []struct {
+		value, domain, key string
+		match              bool
+	}{
+		{"192.0.2.7", "", "192.0.2.7|lists.example.org", true},
+		{"192.0.2.7", "", "192.0.2.7|other.example", true},
+		{"192.0.2.7", "", "192.0.2.8|lists.example.org", false},
+		{"192.0.2.7", "lists.example.org", "192.0.2.7|lists.example.org", true},
+		{"192.0.2.7", "lists.example.org", "192.0.2.7|other.example", false},
+		{"198.51.100.0/24", "", "198.51.100.5|x", true},
+		{"198.51.100.0/24", "", "198.51.100.255|x", true},
+		{"198.51.100.0/24", "", "198.51.101.5|x", false},
+		{"198.51.100.128/25", "lists.example.org", "198.51.100.128|lists.example.org", true},
+		{"198.51.100.128/25", "lists.example.org", "198.51.100.255|lists.example.org", true},
+		{"198.51.100.128/25", "lists.example.org", "198.51.100.127|lists.example.org", false},
+		{"10.0.0.0/8", "", "10.255.0.1|x", true},
+		{"2001:db8::1", "", v6One + "|x", true},
+		{"2001:db8::/64", "", v6Base + "f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f|x", true},
+		{"2001:db8::/64", "", tail("8") + "|x", true},
+		{"2001:db8::/65", "lists.example.org", tail("7") + "|lists.example.org", true},
+		{"2001:db8::/65", "lists.example.org", tail("8") + "|lists.example.org", false},
+	} {
+		line, err := mapLine(store.SpamEntryIP, c.value, c.domain)
+		if err != nil {
+			t.Fatalf("mapLine(ip, %q, %q): %v", c.value, c.domain, err)
+		}
+		re, err := regexp.Compile(line)
+		if err != nil {
+			t.Fatalf("mapLine(ip, %q, %q) = %q: %v", c.value, c.domain, line, err)
+		}
+		if got := re.MatchString(c.key); got != c.match {
+			t.Errorf("%q (domain %q) = %q matches %q: %v, want %v", c.value, c.domain, line, c.key, got, c.match)
+		}
+	}
+}
+
+// The regexp of a number range writes the numbers as they are written in a
+// key: no leading zeros, and nothing of the range outside it.
+func TestDecimalRangeRe(t *testing.T) {
+	for _, c := range []struct{ lo, hi int; want string }{
+		{5, 5, "5"},
+		{0, 9, "[0-9]"},
+		{0, 3, "[0-3]"},
+	} {
+		if got := decimalRangeRe(c.lo, c.hi); got != c.want {
+			t.Errorf("decimalRangeRe(%d, %d) = %q, want %q", c.lo, c.hi, got, c.want)
+		}
+	}
+	re := regexp.MustCompile("^(?:" + decimalRangeRe(128, 255) + ")$")
+	for _, s := range []string{"128", "200", "255"} {
+		if !re.MatchString(s) {
+			t.Errorf("%s should be in 128..255", s)
+		}
+	}
+	for _, s := range []string{"127", "256", "025", "5", ""} {
+		if re.MatchString(s) {
+			t.Errorf("%s should not be in 128..255", s)
+		}
+	}
+	// Every part of a bigger range is in it and its neighbours are not.
+	wide := regexp.MustCompile("^(?:" + decimalRangeRe(1000, 99999) + ")$")
+	for _, s := range []string{"1000", "12345", "99999", "54321"} {
+		if !wide.MatchString(s) {
+			t.Errorf("%s should be in 1000..99999", s)
+		}
+	}
+	for _, s := range []string{"999", "100000", "09999", ""} {
+		if wide.MatchString(s) {
+			t.Errorf("%s should not be in 1000..99999", s)
+		}
 	}
 }
 

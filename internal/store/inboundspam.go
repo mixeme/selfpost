@@ -554,11 +554,12 @@ func (s *Store) RestoreSpamListEntry(e SpamListEntry) error {
 }
 
 // SpamListHit is what the journal holds about one message a filter list
-// decided: who it was from, which server offered it, when, and the detail that
-// says which list it was.
+// decided: who it was from, which server offered it, which inbound domain the
+// row is for, when, and the detail that says which list it was.
 type SpamListHit struct {
 	ClientIP  string
 	From      string
+	Domain    string
 	Decision  string
 	Detail    string
 	CreatedAt time.Time
@@ -580,7 +581,7 @@ func (s *Store) ListSpamListHits(marks ...string) ([]SpamListHit, error) {
 		args = append(args, m)
 	}
 	rows, err := s.db.Query(
-		`SELECT client_ip, from_addr, decision, detail, created_at FROM inbound_spam_log
+		`SELECT client_ip, from_addr, inbound_domain, decision, detail, created_at FROM inbound_spam_log
 		 WHERE engine = ? AND (`+strings.Join(likes, " OR ")+`)`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("query filter list hits: %w", err)
@@ -590,7 +591,7 @@ func (s *Store) ListSpamListHits(marks ...string) ([]SpamListHit, error) {
 	for rows.Next() {
 		var h SpamListHit
 		var created string
-		if err := rows.Scan(&h.ClientIP, &h.From, &h.Decision, &h.Detail, &created); err != nil {
+		if err := rows.Scan(&h.ClientIP, &h.From, &h.Domain, &h.Decision, &h.Detail, &created); err != nil {
 			return nil, fmt.Errorf("scan filter list hit: %w", err)
 		}
 		h.CreatedAt, _ = time.Parse(time.RFC3339, created)

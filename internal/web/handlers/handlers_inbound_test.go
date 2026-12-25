@@ -34,7 +34,7 @@ func inboundHandlers(t *testing.T) (*Handlers, *store.Store) {
 	v := mustInboundView(t)
 	h := &Handlers{
 		store:   st,
-		inbound: inbound.NewService(st, &recordingMaps{}),
+		inbound: inbound.NewService(st, &recordingMaps{}, nil),
 		view:    v,
 		cfg:     Config{Version: "test", InboundEnabled: true, Hostname: "mail.example.org"},
 	}

@@ -145,7 +145,7 @@ func TestInboundFormsDoNotEchoInternalErrors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h.inbound = inbound.NewService(st, failingInboundMaps{})
+	h.inbound = inbound.NewService(st, failingInboundMaps{}, nil)
 	id := itoa(d.ID)
 
 	rec := inboundCall(h, http.MethodPost, "/inbound/domains/"+id+"/upstream",

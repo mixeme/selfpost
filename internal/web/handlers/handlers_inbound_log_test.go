@@ -399,7 +399,7 @@ func TestFilterListsAddAndRemove(t *testing.T) {
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("add ip = %d:\n%s", rec.Code, rec.Body.String())
 	}
-	if got := s.mapFile(t, "allow_ip.map"); !strings.Contains(got, "\n198.51.100.0/24\n") {
+	if got := s.mapFile(t, "allow_ip.map"); !strings.Contains(got, "\n^198\\.51\\.100\\.[0-9]{1,3}\\|[^|]*$\n") {
 		t.Errorf("allow_ip.map = %q", got)
 	}
 
@@ -431,7 +431,7 @@ func TestFilterListsAddAndRemove(t *testing.T) {
 	if got := s.mapFile(t, "deny_domain.map"); strings.Contains(got, "bulk.example") {
 		t.Errorf("deny_domain.map still holds the entry: %q", got)
 	}
-	if got := s.mapFile(t, "allow_ip.map"); !strings.Contains(got, "198.51.100.0/24") {
+	if got := s.mapFile(t, "allow_ip.map"); !strings.Contains(got, "^198\\.51\\.100\\.[0-9]{1,3}\\|[^|]*$") {
 		t.Errorf("allow_ip.map lost its entry: %q", got)
 	}
 	page = s.get(s.h.HandleFilterLists, "/inbound/filter-lists?removed=1", globalPrincipal).Body.String()

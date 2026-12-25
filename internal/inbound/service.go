@@ -22,6 +22,10 @@ type Maps interface {
 type Service struct {
 	store *store.Store
 	maps  Maps
+	// lists, when set, is told about every change of the domain list: the spam
+	// filter's map of the domains left out of the filter follows it (see
+	// Resync). Optional - a Service over Postfix alone passes nil.
+	lists *Lists
 
 	// resyncMu makes a rebuild's read and write one step, as app.Service's
 	// (security audit 2026-10-17, W3; the review of stage 1).
@@ -29,8 +33,9 @@ type Service struct {
 }
 
 // NewService builds the inbound service over the shared store and Postfix maps.
-func NewService(st *store.Store, maps Maps) *Service {
-	return &Service{store: st, maps: maps}
+// lists may be nil.
+func NewService(st *store.Store, maps Maps, lists *Lists) *Service {
+	return &Service{store: st, maps: maps, lists: lists}
 }
 
 // List returns every inbound domain.
@@ -200,7 +205,18 @@ func (s *Service) Resync() error {
 			Recipients:    full.Recipients,
 		})
 	}
-	return s.maps.RebuildInboundMaps(routes)
+	if err := s.maps.RebuildInboundMaps(routes); err != nil {
+		return err
+	}
+	// Every change of the domain list - a domain added or deleted, a switch
+	// flipped (SetAntispam) - reaches the spam filter's map of the domains it
+	// leaves out.
+	if s.lists != nil {
+		if err := s.lists.SyncFilterOff(); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func parseRecipientAddresses(raw []string, domain string) ([]string, error) {

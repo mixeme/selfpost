@@ -4,10 +4,13 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"math"
 	"net/netip"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -26,6 +29,7 @@ type ListStore interface {
 	DeleteSpamListEntry(id int64) error
 	RestoreSpamListEntry(store.SpamListEntry) error
 	ListSpamListHits(marks ...string) ([]store.SpamListHit, error)
+	ListInboundDomains() ([]store.InboundDomain, error)
 }
 
 // Lists owns the allow and deny lists of the external spam filter: the rows in
@@ -63,6 +67,9 @@ const noteMaxRunes = 200
 // mapFiles names the file of every (list, kind). An IP map and a sender map
 // are different things to the filter, and a domain entry is matched against
 // another part of the sender than an address, so each has its own file.
+// The ip files are regexp maps and the other four are hash maps: a network
+// entry has no one string to look up, so its line is a regexp over the key
+// (see sync), while an address or a domain entry is looked up whole.
 var mapFiles = map[[2]string]string{
 	{store.SpamListAllow, store.SpamEntryIP}:      "allow_ip.map",
 	{store.SpamListAllow, store.SpamEntryAddress}: "allow_from.map",
@@ -71,6 +78,22 @@ var mapFiles = map[[2]string]string{
 	{store.SpamListDeny, store.SpamEntryAddress}:  "deny_from.map",
 	{store.SpamListDeny, store.SpamEntryDomain}:   "deny_domain.map",
 }
+
+// filterOffFile is the map of the inbound domains whose spam filter switch is
+// off - not a list file, beside the six and like filter.key. The filter reads
+// it to pass those domains' mail on unfiltered (deploy/antispam/rspamd/
+// multimap.conf, SELFPOST_FILTER_OFF); it holds the domains left OUT, so a
+// domain added between two writes is filtered, the switch's default.
+const filterOffFile = "filter_off.map"
+
+// pairSep joins an entry's value and the domain it is bound to in a map key:
+// "billing@vendor.example|lists.example.org" is that entry, and the bare
+// "billing@vendor.example" is one that applies to every domain. No value can
+// hold the separator (normalizeListValue) and no inbound domain can, so one
+// key is one entry and the two shapes cannot be confused: a value with a
+// separator in it would make "a|b" both the bare entry a|b and the entry a at
+// domain b. The filter side builds the same key from the message (multimap.conf).
+const pairSep = "|"
 
 // Entries returns every entry of both lists.
 func (l *Lists) Entries() ([]store.SpamListEntry, error) {
@@ -162,6 +185,15 @@ func (l *Lists) sync() error {
 	if err != nil {
 		return err
 	}
+	domains, err := l.store.ListInboundDomains()
+	if err != nil {
+		return err
+	}
+	names := make(map[int64]string, len(domains))
+	for _, d := range domains {
+		names[d.ID] = d.Name
+	}
+	off := filterOff(domains)
 	lines := make(map[string][]string, len(mapFiles))
 	for _, name := range mapFiles {
 		lines[name] = nil
@@ -171,16 +203,18 @@ func (l *Lists) sync() error {
 		if !ok {
 			return fmt.Errorf("filter list entry %d: unknown list %q or kind %q", e.ID, e.List, e.Kind)
 		}
-		// Values were validated on the way in; this is the writer's own guard
-		// against a row that got into the table some other way. In a map file a
-		// newline ends the entry, whitespace starts its value and # a comment
-		// (rspamd 4.2.2 (as 3.11.1), src/libserver/maps/map_helpers.c,
-		// rspamd_parse_kv_list()). An IP map takes bare v4 and v6 addresses and
-		// CIDR networks (docs.rspamd.com/configuration/maps, IP maps).
-		if err := configsafe.Token("filter list entry", e.Value, " \t\r\n#"); err != nil {
-			return err
+		domain := ""
+		if e.DomainID != 0 {
+			domain = names[e.DomainID]
+			if domain == "" {
+				return fmt.Errorf("filter list entry %d: no inbound domain %d", e.ID, e.DomainID)
+			}
 		}
-		lines[name] = append(lines[name], e.Value)
+		line, err := mapLine(e.Kind, e.Value, domain)
+		if err != nil {
+			return fmt.Errorf("filter list entry %d: %w", e.ID, err)
+		}
+		lines[name] = append(lines[name], line)
 	}
 	// The filter runs under another user in another container: the directory
 	// and the files are readable by anyone. They hold addresses, not secrets.
@@ -191,17 +225,241 @@ func (l *Lists) sync() error {
 	}
 	for name, vals := range lines {
 		sort.Strings(vals)
-		var b strings.Builder
-		b.WriteString("# Written by SelfPost (Inbound > Filter lists). Do not edit: the next change in the panel replaces this file.\n")
-		for _, v := range vals {
-			b.WriteString(v)
-			b.WriteByte('\n')
-		}
-		if err := atomicfile.Write(filepath.Join(l.dir, name), []byte(b.String()), 0o644); err != nil {
+		if err := atomicfile.Write(filepath.Join(l.dir, name), []byte(writtenBy(vals)), 0o644); err != nil {
 			return err
 		}
 	}
-	return nil
+	sort.Strings(off)
+	return atomicfile.Write(filepath.Join(l.dir, filterOffFile), []byte(writtenBy(off)), 0o644)
+}
+
+// writtenBy is a map file's text: the header and one entry a line.
+func writtenBy(vals []string) string {
+	var b strings.Builder
+	b.WriteString("# Written by SelfPost (Inbound > Filter lists). Do not edit: the next change in the panel replaces this file.\n")
+	for _, v := range vals {
+		b.WriteString(v)
+		b.WriteByte('\n')
+	}
+	return b.String()
+}
+
+// filterOff is the domains whose spam filter switch is off, the text of
+// filterOffFile's lines.
+func filterOff(domains []store.InboundDomain) []string {
+	var off []string
+	for _, d := range domains {
+		if !d.InboundAntispam {
+			off = append(off, d.Name)
+		}
+	}
+	sort.Strings(off)
+	return off
+}
+
+// SyncFilterOff rewrites just the map of the domains left out of the spam
+// filter - what a change of a switch or of the domain list means to the
+// filter. The list files are written only when a list changes: LastWritten
+// speaks of them.
+func (l *Lists) SyncFilterOff() error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	domains, err := l.store.ListInboundDomains()
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(l.dir, 0o755); err != nil {
+		return fmt.Errorf("create %s: %w", l.dir, err)
+	}
+	return atomicfile.Write(filepath.Join(l.dir, filterOffFile), []byte(writtenBy(filterOff(domains))), 0o644)
+}
+
+// mapLine is the line one entry takes in its map file. The key the filter
+// looks up is the value, or the value and the domain it is bound to (see
+// pairSep); an entry bound to every domain is the bare value, and the ip maps
+// hold a regexp over that key instead of a key of their own.
+//
+// Values were validated on the way in; this is the writer's own guard against a
+// row that got into the table some other way. In a map file a newline ends the
+// entry, whitespace starts its value and # a comment (rspamd 4.2.2 (as
+// 3.11.1), src/libserver/maps/map_helpers.c, rspamd_parse_kv_list()); pairSep
+// is forbidden for the reason pairSep's comment gives.
+func mapLine(kind, value, domain string) (string, error) {
+	if err := configsafe.Token("filter list entry", value, " \t\r\n#"+pairSep); err != nil {
+		return "", err
+	}
+	if domain != "" {
+		if err := configsafe.Token("inbound domain", domain, " \t\r\n#"+pairSep); err != nil {
+			return "", err
+		}
+	}
+	if kind == store.SpamEntryIP {
+		re, err := ipEntryPattern(value)
+		if err != nil {
+			return "", err
+		}
+		if domain == "" {
+			// Every recipient domain: the key ends "|<domain>" and no domain
+			// holds the separator.
+			return "^" + re + `\|[^` + pairSep + `]*$`, nil
+		}
+		return "^" + re + `\|` + regexp.QuoteMeta(domain) + "$", nil
+	}
+	if domain == "" {
+		return value, nil
+	}
+	return value + pairSep + domain, nil
+}
+
+// ipEntryPattern is the regexp matching the client's form of every address of
+// one IP entry - the whole of one map key, before the "|<domain>" the rule
+// appends. The form is the one the rule reads the address in: the octets the
+// ip object reports, which for an IPv4 address are its four decimal octets and
+// for an IPv6 one its sixteen bytes as thirty-two hex digits (rspamd 4.2.2 (as
+// 3.11.1), src/lua/lua_ip.c, lua_ip_str_octets(): "%d" per v4 byte, "%xd" per
+// v6 nibble), joined with dots on the rule's side (multimap.conf).
+//
+// A bare address is those octets whole. A network is a regexp over them: the
+// octets the prefix fixes are literal, the one the prefix cuts is a range of
+// the decimal (or hex) numbers it allows, and the rest take anything that
+// shape can be - a key is always a real address, so "any octet" cannot admit
+// one the entry does not cover.
+func ipEntryPattern(value string) (string, error) {
+	if strings.Contains(value, "/") {
+		p, err := netip.ParsePrefix(value)
+		if err != nil {
+			return "", invalid("%q is not a network in CIDR form", value)
+		}
+		return prefixPattern(p), nil
+	}
+	a, err := netip.ParseAddr(value)
+	if err != nil {
+		return "", invalid("%q is not an IP address or a network in CIDR form", value)
+	}
+	return prefixPattern(netip.PrefixFrom(a, a.BitLen())), nil
+}
+
+// prefixPattern is the octet regexp of every address of p.
+func prefixPattern(p netip.Prefix) string {
+	a := p.Addr()
+	bits := p.Bits()
+	var parts []string
+	if a.Is4() {
+		o := a.As4()
+		for i := range o {
+			fixed := 8
+			if s := bits - 8*i; s < fixed {
+				fixed = max(s, 0)
+			}
+			parts = append(parts, octetPattern(int(o[i]), fixed))
+		}
+	} else {
+		n := a.As16()
+		for i := 0; i < 32; i++ {
+			shift := 4 * (1 - i%2)
+			v := int(n[i/2]>>shift) & 0xf
+			fixed := 4
+			if s := bits - 4*i; s < fixed {
+				fixed = max(s, 0)
+			}
+			parts = append(parts, nibblePattern(v, fixed))
+		}
+	}
+	return strings.Join(parts, `\.`)
+}
+
+// octetPattern is the regexp of one decimal octet of the client's key: the
+// octet's own text when the prefix fixes all eight bits, the numbers it allows
+// when it cuts the octet, and any octet when the prefix has passed it.
+func octetPattern(value, fixed int) string {
+	switch fixed {
+	case 8:
+		return strconv.Itoa(value)
+	case 0:
+		return `[0-9]{1,3}`
+	default:
+		base := value &^ ((1 << (8 - fixed)) - 1)
+		return decimalRangeRe(base, base+(1<<(8-fixed))-1)
+	}
+}
+
+// nibblePattern is the same for one hex digit of an IPv6 key.
+func nibblePattern(value, fixed int) string {
+	switch fixed {
+	case 4:
+		return string("0123456789abcdef"[value])
+	case 0:
+		return `[0-9a-f]`
+	default:
+		base := value &^ ((1 << (4 - fixed)) - 1)
+		return hexRangeRe(byte(base), byte(base+(1<<(4-fixed))-1))
+	}
+}
+
+// decimalRangeRe is the regexp of the decimal writing of every integer of
+// [lo, hi] - no leading zeros, the form an octet takes in a key.
+func decimalRangeRe(lo, hi int) string {
+	if lo == hi {
+		return strconv.Itoa(lo)
+	}
+	if lo > hi {
+		return ""
+	}
+	loS, hiS := strconv.Itoa(lo), strconv.Itoa(hi)
+	if len(loS) != len(hiS) {
+		// lo to the last number of its length, and the first number of hi's
+		// length to hi.
+		return "(?:" + decimalRangeRe(lo, int(math.Pow10(len(loS)))-1) + "|" +
+			decimalRangeRe(int(math.Pow10(len(hiS)-1)), hi) + ")"
+	}
+	return digitRangeRe(loS, hiS)
+}
+
+// digitRangeRe is decimalRangeRe for two numbers of the same length, leading
+// zeros of the shorter tail included (a tail is the rest of one number).
+func digitRangeRe(loS, hiS string) string {
+	if loS == hiS {
+		return loS
+	}
+	if len(loS) == 1 {
+		return "[" + loS + "-" + hiS + "]"
+	}
+	if loS[0] == hiS[0] {
+		return loS[0:1] + groupTail(digitRangeRe(loS[1:], hiS[1:]))
+	}
+	nine := strings.Repeat("9", len(loS)-1)
+	zero := strings.Repeat("0", len(loS)-1)
+	var alts []string
+	alts = append(alts, loS[0:1]+groupTail(digitRangeRe(loS[1:], nine)))
+	if hiS[0]-loS[0] > 1 {
+		if hiS[0]-loS[0] == 2 {
+			alts = append(alts, "["+string(loS[0]+1)+"]"+strings.Repeat("[0-9]", len(loS)-1))
+		} else {
+			alts = append(alts, "["+string(loS[0]+1)+"-"+string(hiS[0]-1)+"]"+strings.Repeat("[0-9]", len(loS)-1))
+		}
+	}
+	alts = append(alts, hiS[0:1]+groupTail(digitRangeRe(zero, hiS[1:])))
+	return "(?:" + strings.Join(alts, "|") + ")"
+}
+
+// groupTail keeps a tail's alternation from bleeding into the digit before it.
+func groupTail(tail string) string {
+	if tail == "" {
+		return ""
+	}
+	if strings.Contains(tail, "|") {
+		return "(?:" + tail + ")"
+	}
+	return tail
+}
+
+// hexRangeRe is the regexp of the hex digits from lo to hi (both 0..15).
+func hexRangeRe(lo, hi byte) string {
+	const digits = "0123456789abcdef"
+	if lo == hi {
+		return string(digits[lo])
+	}
+	return "[" + digits[lo:hi+1] + "]"
 }
 
 // LastWritten is when the maps were last written: the newest modification
@@ -342,11 +600,12 @@ type Usage struct {
 }
 
 // Usage counts, for every entry, the journal rows it decided. Nothing is
-// stored for this: the journal already says which list decided a message and
-// who the message was from, and an entry is matched against that the way the
-// filter matches it - an address whole, a domain as the sender's domain, an
-// address or network against the client's. So the count reaches back as far
-// as the journal does (its retention, or less when it is full), and a row
+// stored for this: the journal already says which list decided a message, who
+// the message was from and which inbound domain it came to, and an entry is
+// matched against that the way the filter matches it - an address whole, a
+// domain as the sender's domain, an address or network against the client's,
+// and the entry's own domain against the row's. So the count reaches back as
+// far as the journal does (its retention, or less when it is full), and a row
 // counts for every entry of the deciding list that fits it: the journal does
 // not say which of two fitting entries the filter met first.
 //
@@ -362,20 +621,32 @@ func (l *Lists) Usage() (map[int64]Usage, error) {
 	if len(entries) == 0 {
 		return out, nil
 	}
+	domains, err := l.store.ListInboundDomains()
+	if err != nil {
+		return nil, err
+	}
+	names := make(map[int64]string, len(domains))
+	for _, d := range domains {
+		names[d.ID] = d.Name
+	}
 	hits, err := l.store.ListSpamListHits(denyReplyMark, allowMark)
 	if err != nil {
 		return nil, err
 	}
 	type matcher struct {
-		id     int64
-		list   string
-		kind   string
-		value  string
-		prefix netip.Prefix
+		id       int64
+		list     string
+		kind     string
+		value    string
+		bound    string
+		prefix   netip.Prefix
 	}
 	matchers := make([]matcher, 0, len(entries))
 	for _, e := range entries {
 		m := matcher{id: e.ID, list: e.List, kind: e.Kind, value: e.Value}
+		if e.DomainID != 0 {
+			m.bound = names[e.DomainID]
+		}
 		if e.Kind == store.SpamEntryIP {
 			if p, err := netip.ParsePrefix(e.Value); err == nil {
 				m.prefix = p
@@ -415,6 +686,11 @@ func (l *Lists) Usage() (map[int64]Usage, error) {
 				fits = domain == m.value
 			case store.SpamEntryIP:
 				fits = clientErr == nil && m.prefix.Contains(client)
+			}
+			// An entry bound to one domain decided only the rows of that
+			// domain; an entry for every domain decided them all.
+			if fits && m.bound != "" && m.bound != h.Domain {
+				fits = false
 			}
 			if !fits {
 				continue

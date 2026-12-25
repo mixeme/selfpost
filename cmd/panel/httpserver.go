@@ -42,11 +42,12 @@ func newMailStack(cfg config, st *store.Store) *mailStack {
 	// The panel's notifications are sent as postmaster@ the server's own name,
 	// and signed as it.
 	domains.SetServerName(cfg.hostname)
-	inb := inbound.NewService(st, pf)
+	lists := inbound.NewLists(st, cfg.antispamDir)
+	inb := inbound.NewService(st, pf, lists)
 	dmarcSvc := dmarc.NewService(st, pf, cfg.hostname, cfg.dmarcEnabled)
 	return &mailStack{
 		Domains: domains, Apps: apps, Inbound: inb, DMARC: dmarcSvc,
-		Lists: inbound.NewLists(st, cfg.antispamDir),
+		Lists: lists,
 		pf:    pf, inboundEnabled: cfg.inboundEnabled, dmarcEnabled: cfg.dmarcEnabled,
 		dmarcMessageLimit: cfg.dmarcMessageLimit,
 	}
