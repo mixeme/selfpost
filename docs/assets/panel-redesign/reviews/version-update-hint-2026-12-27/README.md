@@ -14,3 +14,12 @@ check.py: 0 violations. Overflow of boxes at 1440 and 1280: none.
 Files (`hashes.txt` has sha256 of each):
 - `mockup-health-version-hint-1440.png` — box 11 Version crop at 1440 (decision frame).
 - `mockup-health-full-1440.png` — whole Health page at 1440 for context.
+
+## Round 2 (owner correction, 2026-12-27)
+
+Owner: «У тебя зазоры по высоте над и под командой разные.» Measured in the browser:
+round 1 had 16.5 px above and 4.5 px below (`mt-4` / `mb-1`). Code paragraph changed to
+`mt-4 mb-4` (no `check.py` changes, 0 violations); measured gap above = 16.48 px, below = 16.48 px.
+
+Round-2 design commit: `d20742e` (`design: equal vertical gaps above and below the update command on Health`).
+Frames: `mockup-health-version-hint-r2-1440.png` (card crop) and `mockup-health-full-r2-1440.png` (full page).

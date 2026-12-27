@@ -1,2 +1,4 @@
 478834b5a734791e46abedc99ac8356265bedd653e46b0f323cec41803a57d51  mockup-health-full-1440.png
+74beb0bfd06e54331419beef6c8db42aed72cdb55c770ccdd7dcb7514f4a8dbc  mockup-health-full-r2-1440.png
 9d2d0d040dec53aedc037ec13ae8767bd654ffb3a2c3c691381aefced03789b2  mockup-health-version-hint-1440.png
+b6866d6044826c425336afd932e4f896eb3bcdd3ddff540df840d5a81df337d4  mockup-health-version-hint-r2-1440.png
