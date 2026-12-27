@@ -5,6 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+## [2.16.30] - 2026-12-27
+No migration; schema 18.
+
 ### Added
 
 - **One-command host update** (`deploy/update.sh` and `deploy/selfpost-update.sh`).
