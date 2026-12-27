@@ -23,3 +23,11 @@ round 1 had 16.5 px above and 4.5 px below (`mt-4` / `mb-1`). Code paragraph cha
 
 Round-2 design commit: `d20742e` (`design: equal vertical gaps above and below the update command on Health`).
 Frames: `mockup-health-version-hint-r2-1440.png` (card crop) and `mockup-health-full-r2-1440.png` (full page).
+
+## Round 3 (owner correction, 2026-12-27)
+
+Owner: «Сделать зазор меньше.» Both gaps made smaller while staying equal via `mb-2`
+(`check.py` BULMA has no `mt-*` below `mt-4`): lead paragraph `mt-4 mb-2`, command `mb-2`.
+Measured in browser: 8.48 px above and 8.48 px below (round 2 was 16.48 px). `check.py` 0 violations.
+Round-3 design commit: `8816eb0`; frames: `mockup-health-version-hint-r3-1440.png`
+(card crop) and `mockup-health-full-r3-1440.png` (full page).
