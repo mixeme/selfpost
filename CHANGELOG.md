@@ -5,6 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+## [2.16.32] - 2026-12-28
+No migration; schema 18.
+
 ### Added
 
 - **Test connection button for an Inbound domain's upstream.** On the domain's
