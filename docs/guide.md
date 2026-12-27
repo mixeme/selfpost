@@ -1071,7 +1071,7 @@ without changing anything first with `./update.sh --dry-run`.
 
 What the launcher and the update worker do:
 
-1. **The right worker for the target.** The launcher is ~90 lines and holds no
+1. **The right worker for the target.** The launcher is a small script and holds no
    upgrade rules. It downloads `deploy/selfpost-update.sh` from the target
    tag (`vX.Y.Z`) into a `mktemp` file and runs it — never a stale copy left on
    your disk. For releases tagged before the worker existed, it falls back to
@@ -1134,6 +1134,7 @@ run, and again automatically if an upgrade step fails after the backup:
   files from `../selfpost-update-backups/<...>/files/` and run `up -d` with
   the same `-f` files.
 - **Schema migrated, or you want back to the exact pre-update state:**
+  stop the current stack (`docker compose ... down`), then
   restore the pre-update full backup into a clean directory (it carries the
   old `docker-compose.yml` with the old tag, `.env`, `certs/` and
   `data/manifest.json`, so the version check passes on first start), copy

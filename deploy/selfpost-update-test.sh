@@ -17,10 +17,12 @@ fail() { printf 'FAIL: %s\n' "$1" >&2; exit 1; }
 # ---------------------------------------------------------------------------
 # Unit tests on sourced pure functions
 # ---------------------------------------------------------------------------
+export SELFPOST_UPDATE_SOURCE_ONLY=1
+# shellcheck source=selfpost-update.sh
+source "$ROOT/selfpost-update.sh"
+unset SELFPOST_UPDATE_SOURCE_ONLY
+
 (
-	export SELFPOST_UPDATE_SOURCE_ONLY=1
-	# shellcheck source=selfpost-update.sh
-	source "$ROOT/selfpost-update.sh"
 
 	version_lt 2.16.9 2.16.21 || fail "version_lt 2.16.9 < 2.16.21"
 	! version_lt 2.16.29 2.16.29 || fail "version_lt equal must be false"
@@ -49,8 +51,6 @@ ok "unit: semver compare and pin patching (idempotent, duplicate refused)"
 	sed -E -e '/stop_grace_period:/d' -e '/TLS_RELOAD_INTERVAL_SECONDS:/d' \
 		-e 's/selfpost:2\.16\.29/selfpost:2.16.21/g; s/#v2\.16\.29/#v2.16.21/g; s/VERSION: 2\.16\.29/VERSION: 2.16.21/g' \
 		"$ROOT/docker-compose.yml" > "$SANDBOX/old.yml"
-	export SELFPOST_UPDATE_SOURCE_ONLY=1
-	source "$ROOT/selfpost-update.sh"
 	apply_compose_extra_migrations "$SANDBOX/old.yml" "$SANDBOX/upstream.yml" >/dev/null
 	apply_compose_extra_migrations "$SANDBOX/old.yml" "$SANDBOX/upstream.yml" >/dev/null
 	[ "$(grep -c 'stop_grace_period:' "$SANDBOX/old.yml")" = "1" ] || fail "stop_grace_period count"
@@ -332,7 +332,7 @@ gzip -t "$b1" || fail "t1: backup gzip invalid"
 grep -q -- '-f .*docker-compose.yml.*-f .*antispam/docker-compose.antispam.yml' "$MOCK/state/docker.log" || fail "t1: antispam -f missing in compose calls"
 grep -q 'up -d' "$MOCK/state/docker.log" || fail "t1: compose up -d not called"
 # Worker temp files cleaned up (trap on EXIT removes $workdir).
-grep -q 'selfpost-update-src' "$P1/docker-compose.yml" && fail "t1: leaked temp path into compose" || true
+if grep -q 'selfpost-update-src' "$P1/docker-compose.yml"; then fail "t1: leaked temp path into compose"; fi
 ok "e2e-mock: launcher -> worker 2.16.21 to 2.16.29 keeps edits, adds 4th file, backs up, updates launcher"
 
 # --- Test 2: explicit target from a tag that lacks the worker falls back to main
@@ -406,7 +406,7 @@ if ! "$ROOT/selfpost-update.sh" --dir "$P6" --dry-run 2.16.29 > "$SANDBOX/t6.out
 fi
 grep -q 'image: ghcr.io/mixeme/selfpost:2.16.21' "$P6/docker-compose.yml" || fail "t6: dry-run modified compose"
 [ ! -d "$P6/update.sh" ] || true
-grep -q 'compose up -d' "$MOCK/state/docker.log" && fail "t6: dry-run ran up -d" || true
+if grep -q 'compose up -d' "$MOCK/state/docker.log"; then fail "t6: dry-run ran up -d"; fi
 ok "e2e-mock: --dry-run runs checks without changing files or starting containers"
 
 printf 'All %d tests passed.\n' "$PASS"
