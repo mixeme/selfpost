@@ -25,6 +25,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   commands (files-only restore, or full restore from the pre-update backup
   because an older binary refuses a newer database schema). Includes a bash
   test suite with mocked `docker`/`curl`, `shellcheck` in CI and Go guard tests.
+- **The guide now documents `update.sh` as the way to upgrade**, with a
+  one-line fetch for existing installations and manual steps kept alongside.
+
+### Fixed
+
+- **Stale rspamd file counts in the guide** — Full deployment and the Inbound
+  relay Anti-spam section still said "three" rspamd files (and "mounts one
+  file") while listing four after `rspamd.local.lua` was added; they now say
+  four.
 
 ## [2.16.29] - 2026-12-25
 Migrations 0017-0018; schema 18.

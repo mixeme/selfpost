@@ -303,8 +303,13 @@ bound to localhost in the default compose file (`PANEL_BIND`/`PANEL_PORT` in
 mkdir -p selfpost/data selfpost/certs && cd selfpost
 curl -O https://raw.githubusercontent.com/mixeme/selfpost/main/deploy/docker-compose.yml
 curl -O https://raw.githubusercontent.com/mixeme/selfpost/main/deploy/.env.example
+curl -O https://raw.githubusercontent.com/mixeme/selfpost/main/deploy/update.sh
+chmod +x update.sh
 cp .env.example .env
 ```
+
+`update.sh` is the update launcher: later upgrades are `./update.sh` (see
+[Upgrading](#upgrading)).
 
 With nginx, Caddy or Traefik as the proxy, fetch its directory as well, into
 `selfpost/` beside the compose file - the commands under [Reverse
@@ -321,7 +326,7 @@ Traefik's `traefik/docker-compose.traefik.yml` and `traefik/extract-cert.sh`
 (then `chmod +x traefik/extract-cert.sh`).
 
 With the spam filter, fetch its directory as well — the compose fragment and
-the three rspamd files it mounts, all of them required:
+the four rspamd files it mounts, all of them required:
 
 ```sh
 R=https://raw.githubusercontent.com/mixeme/selfpost/main/deploy
@@ -1038,13 +1043,114 @@ left open will not keep a session alive forever.
 
 ### Upgrading
 
+The panel's daily version check on **Server › Health** tells you when a newer
+release is published (`SELFPOST_UPDATE_CHECK=false` turns that check off).
+
+#### With `update.sh` (recommended)
+
+From the project directory on the host (the folder with `docker-compose.yml`
+and `.env`):
+
+```sh
+./update.sh            # update to the newest release tag
+./update.sh 2.16.29    # update to a specific release (X.Y.Z or vX.Y.Z)
+```
+
+If your installation predates `update.sh` and the file is not in the folder
+yet, fetch it once — after that you only ever run `./update.sh`:
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/mixeme/selfpost/main/deploy/update.sh
+chmod +x update.sh
+```
+
+Run it as root (it re-executes itself through `sudo` when needed) with `bash`,
+`curl`, `tar` and Docker Compose v2 on the host. Run it from another directory
+with `./update.sh 2.16.29 --dir /path/to/project`, or check what it would do
+without changing anything first with `./update.sh --dry-run`.
+
+What the launcher and the update worker do:
+
+1. **The right worker for the target.** The launcher is ~90 lines and holds no
+   upgrade rules. It downloads `deploy/selfpost-update.sh` from the target
+   tag (`vX.Y.Z`) into a `mktemp` file and runs it — never a stale copy left on
+   your disk. For releases tagged before the worker existed, it falls back to
+   the worker on `main` and says so. `./update.sh` with no version resolves
+   the newest `vX.Y.Z` tag from GitHub's tags API.
+2. **The exact compose files you run with.** It reads
+   `com.docker.compose.project.config_files` from your container's labels, so
+   `antispam/docker-compose.antispam.yml` and the nginx / Caddy / Traefik
+   fragments are used for `config`, `pull` and `up -d` — they are never
+   forgotten, and files merely sitting on disk are not added by guesswork.
+3. **A full backup before touching anything.** It runs
+   `docker exec <container> selfpost-backup` (a live `VACUUM INTO` snapshot,
+   no downtime) and writes `full-backup.tar.gz` to
+   `../selfpost-update-backups/<timestamp>-to-<target>/` next to your project
+   directory, mode `0600`, plus plain copies of your compose files and
+   `antispam/` under `files/` there. If the backup fails, is not valid gzip or
+   has no `data/manifest.json`, it stops before changing a single file.
+4. **`docker-compose.yml` patched in place.** Only the three version pins
+   (`image:`, the `#vX.Y.Z` tag in the GitHub build `context:` and build arg
+   `VERSION:`) are changed, plus additive keys that newer releases added when
+   yours lacks them (for example `stop_grace_period: 45s` and
+   `TLS_RELOAD_INTERVAL_SECONDS` when coming from before `2.16.24`). Your own
+   edits — `/etc/letsencrypt`, ports, extra variables — stay untouched. The
+   script validates the result with `docker compose config --quiet` and
+   checks that the resolved selfpost image tag equals the target version.
+5. **Deploy directories copied from the target tag.** `antispam/` (when you
+   use the sidecar) and the active proxy fragment directories are copied from
+   a source tarball of `vX.Y.Z` — never from `main`, and not from a fixed
+   file list that could miss a new file. So a new file like
+   `rspamd.local.lua` arrives with its compose mount automatically. Your own
+   extra files in those directories are kept (and listed); `.env`, `data/`
+   and `certs/` are never touched. Afterwards `update.sh` itself is refreshed
+   from the target tag.
+6. **Local build clone kept in step.** If `SELFPOST_SOURCE` in `.env` points
+   to a local git clone of the repository, the script fetches tag `vX.Y.Z`
+   from GitHub into it and checks out that tag (`--detach`) before pulling, so
+   an image built from that clone carries the code of its `VERSION` stamp. A
+   local build context with uncommitted changes that block `git checkout`
+   stops the update with a clear message — commit or stash them first.
+7. **Pull, clean start, verification.** It pulls images (with a retry, and
+   Compose builds from the pinned context if the image is absent), removes
+   the old `antispam` sidecar container first so its recreate cannot stall,
+   runs `up -d`, waits for the container healthcheck, checks `/healthz` and
+   verifies that both `panel -version` and `selfpost-backup -version` equal
+   the target version. Migrations of the database schema run on first start,
+   as usual.
+
+**What it refuses, on purpose.** A target version older than the running one
+is refused unless you pass `--allow-downgrade`: an older binary refuses a
+database whose schema `user_version` is newer than it knows
+(`internal/store/store.go`), so after a schema migration rolling back by
+starting an old image fails. Versions older than `2.16.2` are refused until
+you apply the one-time manual certificate-mount change under *To 2.16.2*
+below by hand.
+
+**Rollback.** The script prints both sets of exact commands at the end of a
+run, and again automatically if an upgrade step fails after the backup:
+
+- **Only deploy files changed** (no schema migration): restore the saved
+  files from `../selfpost-update-backups/<...>/files/` and run `up -d` with
+  the same `-f` files.
+- **Schema migrated, or you want back to the exact pre-update state:**
+  restore the pre-update full backup into a clean directory (it carries the
+  old `docker-compose.yml` with the old tag, `.env`, `certs/` and
+  `data/manifest.json`, so the version check passes on first start), copy
+  `antispam/` from the script's `files/` copy (full backups do not include
+  `antispam/`), and start it with the old image — pulling that image from
+  ghcr.io first (`docker compose pull`). See [Restore](#restore).
+
+#### By hand (what `update.sh` automates)
+
 Bump the pinned image tag in `docker-compose.yml` to the target release, then
 `docker compose pull` and `docker compose up -d`. The backup version check requires the running image
 to match the version that created a full backup — see [Fixed image
 tag](#fixed-image-tag). A release that changes `deploy/docker-compose.yml`
 beyond the tag says so in its CHANGELOG section and below; make the same
 change in yours, which holds your own edits (the `/etc/letsencrypt` line,
-say), rather than replacing it.
+say), rather than replacing it. With the spam filter sidecar, copy `antispam/`
+from the target tag (not from `main`) and run Compose with both `-f` files.
 
 **Base-package fixes come with releases.** The image is Debian trixie, and a
 security update of Postfix, Cyrus SASL, OpenSSL or Berkeley DB reaches you with
@@ -1629,7 +1735,7 @@ and never generate a bounce (backscatter).
 `INBOUND_ANTISPAM_MILTER` (requires inbound relay enabled; not on DMARC-only
 port 25), copy the whole `antispam/` directory from
 [deploy/antispam/](../deploy/antispam/) into the project beside the compose
-file — the fragment and `rspamd/` with its three files, as in [Full
+file — the fragment and `rspamd/` with its four files, as in [Full
 deployment](#full-deployment) — and merge the fragment the same way as the
 nginx/Caddy fragments:
 
@@ -1637,7 +1743,7 @@ nginx/Caddy fragments:
 docker compose -f docker-compose.yml -f antispam/docker-compose.antispam.yml up -d
 ```
 
-All three files are required, each for a different reason:
+All four files are required, each for a different reason:
 
 | File | Without it |
 |---|---|
@@ -1652,9 +1758,8 @@ upstream, which only sees SelfPost. Default action is fail-open (`accept`) so a 
 does not block backup-MX; set `INBOUND_ANTISPAM_MILTER_ACTION=tempfail` to
 refuse with a temporary error instead, so the sending server tries again.
 
-The fragment mounts one file into the sidecar,
-[deploy/antispam/rspamd/milter_headers.conf](../deploy/antispam/rspamd/milter_headers.conf):
-it makes rspamd write its verdict - the action and the score with its symbols
+One of those files, [rspamd/milter_headers.conf](../deploy/antispam/rspamd/milter_headers.conf),
+makes rspamd write its verdict - the action and the score with its symbols
 - into two headers of every message it lets through. SelfPost records them
 with the message, and the upstream receives them with the mail.
 
@@ -1672,7 +1777,7 @@ rereads the list files by itself and reads the key anew for every message. A
 restart is needed only for a change of its own configuration - the files of
 `antispam/rspamd/`.
 
-The third file there, [worker-proxy.inc](../deploy/antispam/rspamd/worker-proxy.inc),
+[worker-proxy.inc](../deploy/antispam/rspamd/worker-proxy.inc)
 keeps rspamd's scanner and its controller - whose default password is public -
 on the sidecar's own loopback and puts only the milter on the compose network;
 the fragment runs rspamd with no Linux capability. Upgrading SelfPost to

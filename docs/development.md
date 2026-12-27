@@ -358,9 +358,16 @@ they are.)
    the build's `VERSION`, one version (`deploy/compose_test.go`); the
    local-trial image references; guide § Fixed image tag (the pin, the
    checkout and the local build).
-2. Create and push git tag `vX.Y.Z` on that commit (lightweight, like the
+2. Check `git diff v<previous>..HEAD -- deploy/docker-compose.yml`: if anything
+   changed beyond the three version pins, `apply_compose_extra_migrations` in
+   `deploy/selfpost-update.sh` must carry an idempotent rule for it (the script
+   copies the key's line from the target tag's upstream compose only when the
+   operator's compose lacks it, so operator edits survive). Both
+   `deploy/update.sh` and `deploy/selfpost-update.sh` ship in every tag; an
+   operator's `./update.sh X.Y.Z` downloads the worker from `vX.Y.Z`.
+3. Create and push git tag `vX.Y.Z` on that commit (lightweight, like the
    earlier ones). No GitHub Release is needed.
-3. Workflow [release.yml](../.github/workflows/release.yml) runs on the tag
+4. Workflow [release.yml](../.github/workflows/release.yml) runs on the tag
    push: it builds, e2e-gates, and publishes `ghcr.io/mixeme/selfpost:X.Y.Z`
    (checks out tag `vX.Y.Z`). Only a `vX.Y.Z` tag starts it; a failed run
    publishes nothing, and its tag is left as it is - the fix goes into the
