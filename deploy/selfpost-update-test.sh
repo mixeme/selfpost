@@ -263,6 +263,14 @@ TARGET_TREE="$SANDBOX/target-tree"
 mkdir -p "$TARGET_TREE/selfpost-2.16.29/deploy"
 cp -R "$ROOT/antispam" "$ROOT/docker-compose.yml" "$ROOT/update.sh" "$ROOT/selfpost-update.sh" \
 	"$TARGET_TREE/selfpost-2.16.29/deploy/"
+# Fixture pins are 2.16.29 whatever version the checkout's own compose pins
+# right now — a release commit bumping docker-compose.yml must not change
+# what is inside the staged v2.16.29 tarball.
+sed -i -E \
+	-e 's|(ghcr\.io/mixeme/selfpost:)[0-9.]+|\12.16.29|g' \
+	-e 's|#v[0-9.]+}|#v2.16.29}|g' \
+	-e 's|VERSION: [0-9.]+|VERSION: 2.16.29|g' \
+	"$TARGET_TREE/selfpost-2.16.29/deploy/docker-compose.yml"
 
 mkdir -p "$MOCK/state/tarballs"
 tar czf "$MOCK/state/tarballs/v2.16.29.tar.gz" -C "$TARGET_TREE" selfpost-2.16.29
