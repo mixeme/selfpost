@@ -80,6 +80,11 @@ type Health struct {
 	Version      Box
 	VersionFacts []Fact
 	VersionNote  Text
+	// VersionUpdate is set alongside VersionNote only when a newer release
+	// is published: the command to run on the host and the help line naming
+	// where to get update.sh (owner-accepted mockup of 2026-12-27). Nil in
+	// every other state keeps the single VersionNote paragraph.
+	VersionUpdate *VersionCommand
 
 	// TestMessage is the card that sends the panel's test message
 	// (test-email): TestFrom is its sender, TestTo the address typed and
@@ -301,11 +306,28 @@ type TailerReading struct {
 	For     string
 }
 
+// VersionCommand is the update command hint of Health › Version when a newer
+// release is published: Command is the one-line command in <code> (rendered
+// through the inline partial) and Help is the sentence below it with the link
+// to the guide's one-line launcher fetch.
+type VersionCommand struct {
+	Command Text
+	Help    Text
+}
+
 // WithVersion fills the Version card: its verdict tag, the facts and the line
 // under them.
 func (h *Health) WithVersion(verdict Tag, facts []Fact, note Text) *Health {
 	h.Version.End = Text{Inline{Tag: &verdict}}
 	h.VersionFacts, h.VersionNote = facts, note
+	h.VersionUpdate = nil
+	return h
+}
+
+// WithVersionCommand adds the host update command and help line under the
+// Version card's VersionNote (the update-available state only).
+func (h *Health) WithVersionCommand(command, help Text) *Health {
+	h.VersionUpdate = &VersionCommand{Command: command, Help: help}
 	return h
 }
 

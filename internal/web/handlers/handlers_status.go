@@ -226,8 +226,29 @@ func (h *Handlers) healthView(r *http.Request, flash string) *view.Health {
 		status = string(health.StatusUnknown)
 	}
 	page.WithSenderCheck(rows, since, status)
-	tag, facts, note, _ := versionCard(h.cfg.Updates.State(h.cfg.Version))
-	return page.WithVersion(tag, facts, note)
+	state := h.cfg.Updates.State(h.cfg.Version)
+	tag, facts, note, newer := versionCard(state)
+	page.WithVersion(tag, facts, note)
+	if newer {
+		page.WithVersionCommand(
+			view.Text{view.Code("./update.sh " + state.Published)},
+			versionHelp(),
+		)
+	}
+	return page
+}
+
+// guideUpgradingURL is the guide's Upgrading section, which holds the one-line
+// curl command that fetches update.sh for an installation that lacks it.
+const guideUpgradingURL = legal.SourceURL + "/blob/main/docs/guide.md#upgrading"
+
+// versionHelp is the help line under the update command on Health › Version
+// (owner-accepted mockup, round 3, 2026-12-27). It states what the script does
+// and where to get the launcher when it is not in the folder yet.
+func versionHelp() view.Text {
+	return view.Rich("Backs up first, keeps your compose edits and updates ", view.Code("antispam/"),
+		". No ", view.Code("update.sh"), " in the folder yet? ",
+		view.Link(guideUpgradingURL, "One-line fetch in the guide"), ".")
 }
 
 // cardlessChecks are the checks of Health that Overview has no card for -
@@ -297,7 +318,7 @@ func versionCard(s update.State) (tag view.Tag, facts []view.Fact, note view.Tex
 	tag = view.Tag{Status: string(health.StatusOK)}
 	if s.Newer() {
 		tag, newer = view.Tag{Status: string(health.StatusWarn), Label: "update"}, true
-		note = view.Rich("What changed is in the ", view.Link(changelogURL, "CHANGELOG"), ".")
+		note = view.Rich("What changed is in the ", view.Link(changelogURL, "CHANGELOG"), ". On the host, in the project folder, run:")
 	} else if _, ok := update.Parse(s.Running); !ok {
 		tag = view.Tag{Status: string(health.StatusUnknown)}
 		note = view.Plain("A local build: its version is not one to compare.")

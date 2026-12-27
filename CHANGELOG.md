@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+### Changed
+
+- **Health › Version tells the operator how to install an available update.**
+  When a newer release is published, under the version facts and the
+  CHANGELOG link the card shows `./update.sh <published>` and a short line on
+  what the script does (backs up first, keeps compose edits, updates
+  `antispam/`), with a link to the one-line `update.sh` fetch in the guide for
+  installations that do not have the launcher yet (owner-accepted mockup,
+  round 3 of 2026-12-27).
+
 ## [2.16.30] - 2026-12-27
 No migration; schema 18.
 

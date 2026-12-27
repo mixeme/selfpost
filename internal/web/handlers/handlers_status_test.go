@@ -228,7 +228,7 @@ func TestVersionCard(t *testing.T) {
 		{"not asked yet", update.State{Running: "2.16.11"},
 			view.Tag{Status: "unknown"}, false, 1, "has not answered yet"},
 		{"failed after an answer", update.State{Running: "2.16.11", Published: "2.16.12", Checked: checked, Err: "tag list: ghcr.io answered 503"},
-			view.Tag{Status: "warn", Label: "update"}, true, 3, "CHANGELOG. The last check failed (tag list: ghcr.io answered 503)"},
+			view.Tag{Status: "warn", Label: "update"}, true, 3, "The last check failed (tag list: ghcr.io answered 503)"},
 		{"local build", update.State{Running: "dev", Published: "2.16.12", Checked: checked},
 			view.Tag{Status: "unknown"}, false, 3, "A local build"},
 		{"off", update.State{Running: "2.16.11", Off: true},
@@ -245,5 +245,35 @@ func TestVersionCard(t *testing.T) {
 		if c.noteHas == "" && text.Len() > 0 || !strings.Contains(text.String(), c.noteHas) {
 			t.Errorf("%s: note %q, want it to hold %q", c.name, text.String(), c.noteHas)
 		}
+		if c.newer {
+			for _, want := range []string{"CHANGELOG", "On the host, in the project folder, run:"} {
+				if !strings.Contains(text.String(), want) {
+					t.Errorf("%s: note %q lacks %q", c.name, text.String(), want)
+				}
+			}
+		}
+	}
+}
+
+// The help line under the update command keeps the script's promises in words
+// and names the guide's one-line launcher fetch (mockup round 3, 2026-12-27).
+func TestVersionHelpPointsAtGuideFetch(t *testing.T) {
+	h := versionHelp()
+	var text strings.Builder
+	foundLink := false
+	for _, in := range h {
+		text.WriteString(in.Text)
+		if in.Href == guideUpgradingURL && in.Text == "One-line fetch in the guide" {
+			foundLink = true
+		}
+	}
+	s := text.String()
+	for _, want := range []string{"Backs up first, keeps your compose edits and updates antispam/.", "No update.sh in the folder yet?"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("help %q lacks %q", s, want)
+		}
+	}
+	if !foundLink {
+		t.Errorf("help has no link to %s labelled 'One-line fetch in the guide'", guideUpgradingURL)
 	}
 }

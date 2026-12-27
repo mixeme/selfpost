@@ -66,7 +66,9 @@
   {{template "box_open" .Version}}
   {{template "body_open"}}
   {{template "facts" .VersionFacts}}
-  {{if .VersionNote}}<p class="mt-4 sp-muted">{{template "inline" .VersionNote}}</p>{{end}}
+  {{if .VersionUpdate}}<p class="mt-4 mb-2 sp-muted">{{template "inline" .VersionNote}}</p>
+  <p class="mb-2">{{template "inline" .VersionUpdate.Command}}</p>
+  <p class="help">{{template "inline" .VersionUpdate.Help}}</p>{{else if .VersionNote}}<p class="mt-4 sp-muted">{{template "inline" .VersionNote}}</p>{{end}}
   {{template "body_close"}}
   {{template "box_close"}}
 </div>{{end}}

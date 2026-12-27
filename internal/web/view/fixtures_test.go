@@ -161,7 +161,13 @@ func healthFixture(refresh bool) *Health {
 		{Label: "Running", Value: Plain("2.16.11"), Mono: true},
 		{Label: "Published", Value: Plain("2.16.12"), Mono: true},
 		{Label: "Checked", Value: Plain("2026-10-28 09:14"), Mono: true},
-	}, Rich("What changed is in the ", Link("https://github.com/mixeme/selfpost/blob/main/CHANGELOG.md", "CHANGELOG"), "."))
+	}, Rich("What changed is in the ", Link("https://github.com/mixeme/selfpost/blob/main/CHANGELOG.md", "CHANGELOG"), ". On the host, in the project folder, run:")).
+		WithVersionCommand(
+			Text{Code("./update.sh 2.16.12")},
+			Rich("Backs up first, keeps your compose edits and updates ", Code("antispam/"),
+				". No ", Code("update.sh"), " in the folder yet? ",
+				Link("https://github.com/mixeme/selfpost/blob/main/docs/guide.md#upgrading", "One-line fetch in the guide"), "."),
+		)
 	return h
 }
 
