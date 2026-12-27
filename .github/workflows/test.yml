@@ -134,6 +134,21 @@ jobs:
             docker compose -f deploy/docker-compose.yml config --quiet
           echo "every compose file parses"
 
+      # The operator's update launcher and worker (deploy/update.sh and
+      # deploy/selfpost-update.sh): ShellCheck plus the bash test suite
+      # (mocked docker/curl, real pin patching and backup checks). `go test`
+      # runs the bash suite too; shellcheck only runs where installed.
+      - name: Update shell scripts
+        run: |
+          if ! command -v shellcheck >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y shellcheck
+          fi
+          shellcheck --version
+          shellcheck deploy/update.sh deploy/selfpost-update.sh
+          shellcheck -e SC1091 deploy/selfpost-update-test.sh
+          bash deploy/selfpost-update-test.sh
+
       # The image: built, not run. A Dockerfile fault is a broken release in
       # the same way, and this build is cached for the e2e job the tag runs.
       - name: Build the image

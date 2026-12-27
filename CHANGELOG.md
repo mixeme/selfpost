@@ -5,6 +5,27 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+### Added
+
+- **One-command host update** (`deploy/update.sh` and `deploy/selfpost-update.sh`).
+  An operator keeps `update.sh` in the project directory and runs `./update.sh`
+  (newest release tag) or `./update.sh X.Y.Z` (that release). The thin launcher
+  downloads the update worker for that target tag each time — never a stale copy —
+  falling back to `main`'s worker when upgrading to a release that predates the
+  script. The worker takes the exact `-f` file list from the container's
+  `com.docker.compose.project.config_files` label, takes a live `selfpost-backup`
+  before changing anything, patches the three version pins in the operator's own
+  `docker-compose.yml` (keeping their `/etc/letsencrypt` mount and other edits)
+  plus additive release migrations, copies `antispam/` and active proxy fragment
+  directories from the target tag's source tarball (never from `main` and never
+  from a hardcoded file list), checks out a local `SELFPOST_SOURCE` clone at the
+  target tag, runs `pull` and `up -d` and verifies health, `/healthz` and
+  `panel`/`selfpost-backup` `-version`. Downgrades and upgrades older than
+  `2.16.2` are refused with a reason; failures after the backup print rollback
+  commands (files-only restore, or full restore from the pre-update backup
+  because an older binary refuses a newer database schema). Includes a bash
+  test suite with mocked `docker`/`curl`, `shellcheck` in CI and Go guard tests.
+
 ## [2.16.29] - 2026-12-25
 Migrations 0017-0018; schema 18.
 

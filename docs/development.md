@@ -548,7 +548,9 @@ module compiled, not run (`go vet ./...`, Staticcheck and
 `go test -c -o /dev/null .` in `test/e2e`) → the vendored go-milter's tests
 (`third_party/go-milter`, with `-race`) → `docker compose config --quiet` over
 the base file and each of the four reverse-proxy/antispam fragments merged
-with it → `docker build` of the image (`build/Dockerfile`), not run.
+with it → `shellcheck` and the bash suite for the update scripts
+(`deploy/update.sh`, `deploy/selfpost-update.sh`) → `docker build` of the image
+(`build/Dockerfile`), not run.
 
 ### `release.yml` — a pushed `vX.Y.Z` tag, or a `workflow_dispatch` with SemVer
 
