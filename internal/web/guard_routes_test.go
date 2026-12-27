@@ -55,6 +55,7 @@ var routes = struct{ always, inbound, dmarc []string }{
 		"GET /inbound/domains/{id}",
 		"POST /inbound/domains/{id}/dns-recheck",
 		"POST /inbound/domains/{id}/upstream",
+		"POST /inbound/domains/{id}/upstream/test",
 		"POST /inbound/domains/{id}/recipients",
 		"GET /inbound/domains/{id}/delete", "POST /inbound/domains/{id}/delete",
 		"GET /inbound/log",
