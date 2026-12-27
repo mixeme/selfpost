@@ -74,8 +74,9 @@ func TestUpdateScriptPinsMatchCompose(t *testing.T) {
 	}
 }
 
-// Run the bash self-test suite (mocked docker and curl, real bash/sed/awk/tar)
-// and, when installed, shellcheck. CI also runs shellcheck explicitly.
+// Run the bash self-test suite (mocked docker and curl, real bash/sed/awk/tar).
+// ShellCheck runs in CI's dedicated "Update shell scripts" step so go test
+// does not depend on which shellcheck version happens to be on a dev machine.
 func TestUpdateScriptsBashSuiteAndShellcheck(t *testing.T) {
 	bash, err := exec.LookPath("bash")
 	if err != nil {
@@ -95,22 +96,4 @@ func TestUpdateScriptsBashSuiteAndShellcheck(t *testing.T) {
 		t.Fatalf("selfpost-update-test.sh failed: %v\n%s", err, out)
 	}
 	t.Logf("bash suite:\n%s", out)
-
-	sc, err := exec.LookPath("shellcheck")
-	if err != nil {
-		return
-	}
-	for _, f := range []string{"update.sh", "selfpost-update.sh", "selfpost-update-test.sh"} {
-		args := []string{"-x"}
-		if f == "selfpost-update-test.sh" {
-			// The test sources $ROOT/selfpost-update.sh dynamically.
-			args = []string{"-e", "SC1091"}
-		}
-		args = append(args, f)
-		scCmd := exec.CommandContext(ctx, sc, args...)
-		scOut, scErr := scCmd.CombinedOutput()
-		if scErr != nil {
-			t.Errorf("shellcheck %s failed: %v\n%s", f, scErr, scOut)
-		}
-	}
 }
