@@ -405,7 +405,7 @@ cat ./data/setup-token
 #### Fixed image tag
 
 `deploy/docker-compose.yml` pins an explicit version (`ghcr.io/mixeme/selfpost:X.Y.Z`),
-deliberately never `:latest`. The current pin is `2.16.30`. Every release
+deliberately never `:latest`. The current pin is `2.16.31`. Every release
 from `2.16.10` on is published on ghcr.io for `amd64` and `arm64`. Of the 2.x
 releases before it, `2.0.0` to `2.16.2` were never published, and `2.16.3` to
 `2.16.9` were removed from ghcr.io once `2.16.10` was out; build one of those
@@ -416,7 +416,7 @@ host nor on ghcr.io - or ghcr.io is out of reach - `docker compose up`
 builds it from the repository instead of failing (its `build:` section;
 Compose tries the pull first, and an image already on the host is used as it
 is, built or pulled). The default build context is the GitHub repository at
-the pinned tag, `https://github.com/mixeme/selfpost.git#v2.16.30`: BuildKit
+the pinned tag, `https://github.com/mixeme/selfpost.git#v2.16.31`: BuildKit
 clones it itself, nothing has to be put next to the compose file. The build
 stamps the image with the version in the compose file and the context's tag
 equals it, so the stamp and the code agree.
@@ -426,7 +426,7 @@ a host without GitHub access. Check the clone out at the pinned tag first:
 the stamp comes from the compose file, not from the clone's code.
 
 ```sh
-git -C /opt/selfpost fetch --tags && git -C /opt/selfpost checkout v2.16.30
+git -C /opt/selfpost fetch --tags && git -C /opt/selfpost checkout v2.16.31
 ```
 
 Using the compose file straight from a clone's `deploy/`? Set
@@ -435,8 +435,8 @@ Using the compose file straight from a clone's `deploy/`? Set
 To build by hand instead, under the pinned name:
 
 ```sh
-docker build -f build/Dockerfile --build-arg VERSION=2.16.30 \
-  -t ghcr.io/mixeme/selfpost:2.16.30 .
+docker build -f build/Dockerfile --build-arg VERSION=2.16.31 \
+  -t ghcr.io/mixeme/selfpost:2.16.31 .
 ```
 
 `VERSION` must equal the tag: it is the version the backup check compares
@@ -1053,7 +1053,7 @@ and `.env`):
 
 ```sh
 ./update.sh            # update to the newest release tag
-./update.sh 2.16.30    # update to a specific release (X.Y.Z or vX.Y.Z)
+./update.sh 2.16.31    # update to a specific release (X.Y.Z or vX.Y.Z)
 ```
 
 If your installation predates `update.sh` and the file is not in the folder
@@ -1066,7 +1066,7 @@ chmod +x update.sh
 
 Run it as root (it re-executes itself through `sudo` when needed) with `bash`,
 `curl`, `tar` and Docker Compose v2 on the host. Run it from another directory
-with `./update.sh 2.16.30 --dir /path/to/project`, or check what it would do
+with `./update.sh 2.16.31 --dir /path/to/project`, or check what it would do
 without changing anything first with `./update.sh --dry-run`.
 
 What the launcher and the update worker do:

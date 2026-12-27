@@ -5,6 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+## [2.16.31] - 2026-12-27
+No migration; schema 18.
+
 ### Changed
 
 - **Health › Version tells the operator how to install an available update.**
