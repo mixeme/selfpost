@@ -69,6 +69,8 @@ var inboundDomainRoutes = []inboundRoute{
 	{"GET", "", func(h *Handlers) http.HandlerFunc { return h.HandleInboundDetail }, nil},
 	{"POST", "/upstream", func(h *Handlers) http.HandlerFunc { return h.HandleInboundTransport },
 		url.Values{"host": {"mx.internal.example"}, "port": {"25"}, "tls_mode": {"may"}}},
+	{"POST", "/upstream/test", func(h *Handlers) http.HandlerFunc { return h.HandleInboundUpstreamTest },
+		url.Values{"host": {"127.0.0.1"}, "port": {"1"}, "tls_mode": {"none"}}},
 	{"POST", "/recipients", func(h *Handlers) http.HandlerFunc { return h.HandleInboundRecipients },
 		url.Values{"recipient_mode": {"any"}}},
 	{"POST", "/dns-recheck", func(h *Handlers) http.HandlerFunc { return h.HandleInboundDNSRecheck }, nil},

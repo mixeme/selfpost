@@ -174,7 +174,7 @@ list, an action under the thing it changes.
 | out-log · out-message | `GET /outbound/log` · `GET /outbound/log/{id}` · `GET /outbound/log/{id}/fragment` | `/deliveries` · `/deliveries/{id}` |
 | out-queue | `GET /outbound/queue` | `/mail-queue` |
 | dmarc · dmarc-domain · dmarc-report | `GET /outbound/dmarc` · `…/dmarc/domains/{id}` · `…/dmarc/reports/{id}` | `/dmarc/…` |
-| in-domains · in-domain | `GET, POST /inbound/domains` · `GET /inbound/domains/{id}` · `POST …/dns-recheck`, `…/upstream`, `…/recipients` | `/inbound` · `/inbound/{id}/…` |
+| in-domains · in-domain | `GET, POST /inbound/domains` · `GET /inbound/domains/{id}` · `POST …/dns-recheck`, `…/upstream`, `…/upstream/test`, `…/recipients` | `/inbound` · `/inbound/{id}/…` |
 | in-domain-delete | `GET, POST /inbound/domains/{id}/delete` | `/inbound/{id}/delete` |
 | in-log · in-queue | `GET /inbound/log` · `GET /inbound/queue` | — (new, see below) |
 | in-quarantine · in-quarantine-message | `GET /inbound/quarantine` · `GET …/quarantine/{id}` · `POST …/{id}/release` · `POST …/{id}/discard` | — (inbound-quarantine) |

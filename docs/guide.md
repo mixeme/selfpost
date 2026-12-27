@@ -1698,7 +1698,14 @@ certificate must be issued by an authority Debian's `ca-certificates`
 trusts, for the upstream's host name - so the upstream is given by name,
 not by address (the panel refuses an address with it), and mail waits in
 the queue while the check fails, a self-signed certificate or one for
-another name included. To try an upstream before choosing it:
+another name included. To check an upstream before saving it, press **Test
+connection** beside *Save upstream*: it tests the host, port and TLS mode typed
+into the form from this server, without saving them and without sending any
+mail. It reads the SMTP greeting, sends EHLO and checks TLS as the chosen mode
+does (STARTTLS for *Required* and *Verified*, certificate chain and name for
+*Verified*; *Opportunistic* also says when STARTTLS is missing or broken and
+mail would go in clear). The result appears in the Upstream box and the form
+keeps your values. From a shell, `posttls-finger` checks the same kind of hop:
 
 ```sh
 docker exec <container> posttls-finger -c -l secure -F /etc/ssl/certs/ca-certificates.crt "[mx.example.com]:25"

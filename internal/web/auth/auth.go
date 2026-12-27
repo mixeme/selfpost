@@ -58,6 +58,9 @@ type Module struct {
 	resetNoticeLimiter *rateLimiter
 	// recheckLimiter counts the DNS re-checks a user forces (AllowDNSRecheck).
 	recheckLimiter *rateLimiter
+	// upstreamTestLimiter counts the Inbound upstream connection tests a user
+	// asks for (AllowUpstreamTest); each may open one outbound TCP/TLS session.
+	upstreamTestLimiter *rateLimiter
 
 	proxyWatch proxyWatch
 	refusals   *refusalLog
@@ -114,10 +117,11 @@ func New(st *store.Store, cfg Config, v *view.Engine, setupTokenPath string) *Mo
 		mailLimiter: newRateLimiter(5, time.Hour),
 		// Five reset links a day to one account, then one notice and
 		// silence for the rest of the day (security audit 2026-10-17, A3).
-		resetDayLimiter:    newRateLimiter(resetsPerDay, 24*time.Hour),
-		resetNoticeLimiter: newRateLimiter(1, 24*time.Hour),
-		recheckLimiter:     newRateLimiter(20, 15*time.Minute),
-		trustedProxies:     cfg.TrustedProxyCIDRs,
+		resetDayLimiter:     newRateLimiter(resetsPerDay, 24*time.Hour),
+		resetNoticeLimiter:  newRateLimiter(1, 24*time.Hour),
+		recheckLimiter:      newRateLimiter(20, 15*time.Minute),
+		upstreamTestLimiter: newRateLimiter(20, 15*time.Minute),
+		trustedProxies:      cfg.TrustedProxyCIDRs,
 	}
 	m.sweeperStop = make(chan struct{})
 	m.setupLimiter.startSweeper(m.sweeperStop)
@@ -133,6 +137,7 @@ func New(st *store.Store, cfg Config, v *view.Engine, setupTokenPath string) *Mo
 	m.resetDayLimiter.startSweeper(m.sweeperStop)
 	m.resetNoticeLimiter.startSweeper(m.sweeperStop)
 	m.recheckLimiter.startSweeper(m.sweeperStop)
+	m.upstreamTestLimiter.startSweeper(m.sweeperStop)
 	// Made now rather than at the first unknown name, which would otherwise
 	// pay for two bcrypt runs (review of audit stage 4).
 	go noSuchUserHash()
@@ -175,6 +180,14 @@ func (m *Module) AllowPasswordChange(userID int64) bool {
 // Twenty in fifteen minutes per user.
 func (m *Module) AllowDNSRecheck(userID int64) bool {
 	return m.recheckLimiter.Allow("user:" + strconv.FormatInt(userID, 10))
+}
+
+// AllowUpstreamTest is whether a user may run another Inbound upstream
+// connection test: unlike a cached DNS check each one opens a real TCP/TLS
+// connection to a host of the user's choice. Twenty in fifteen minutes per
+// user, in its own bucket so testing never eats the DNS re-check allowance.
+func (m *Module) AllowUpstreamTest(userID int64) bool {
+	return m.upstreamTestLimiter.Allow("user:" + strconv.FormatInt(userID, 10))
 }
 
 // PasswordCheckPassed gives back the attempt AllowPasswordChange took for a

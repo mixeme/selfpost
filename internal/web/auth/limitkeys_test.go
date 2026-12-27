@@ -133,6 +133,26 @@ func TestDNSRechecksArePerUser(t *testing.T) {
 	}
 }
 
+// Upstream connection tests have their own per-user bucket: twenty in fifteen
+// minutes, and spending them does not touch the DNS re-check allowance.
+func TestUpstreamConnectionTestsArePerUser(t *testing.T) {
+	m := testModule(t, false)
+	for i := 0; i < 20; i++ {
+		if !m.AllowUpstreamTest(1) {
+			t.Fatalf("connection test %d refused", i+1)
+		}
+	}
+	if m.AllowUpstreamTest(1) {
+		t.Error("the 21st connection test was allowed")
+	}
+	if !m.AllowUpstreamTest(2) {
+		t.Error("another user's first connection test was refused")
+	}
+	if !m.AllowDNSRecheck(1) {
+		t.Error("connection tests spent the user's DNS re-check allowance")
+	}
+}
+
 // A sign-in form past 64 KiB is refused before it is parsed, and the limiter
 // keeps a short hash of a typed name, not the name (the review of stages
 // 2-6: a 5 MB username stayed in the map for fifteen minutes).

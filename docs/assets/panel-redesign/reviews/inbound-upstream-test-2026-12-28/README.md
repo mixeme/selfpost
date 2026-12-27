@@ -55,3 +55,20 @@ the connection and whether the settings are right. Design commit: `e9d50b8`
   context of how the taller right stack sits beside the left stack.
 - Browser audit (`panel/audit.js` in headless Edge over local vendored CSS):
   3 pages at 1440 and 1280, 734 text nodes checked, `problems: []`.
+
+## Implementation evidence (from real Go templates, 2026-12-28)
+
+- Rendered by `renderSignedIn` in `internal/web/view` with fixtures and local
+  `internal/web/view/static` assets (`panel.css`, Bulma, Tabler, fonts).
+- `docs/assets/panel-redesign/evidence/in-domain.png` refreshed with the two-button
+  Upstream form (1440×965, the page's existing evidence size).
+- `impl-upstream-test-ok-1440.png` and `impl-upstream-test-fail-1440.png` — box 02
+  of the real `in_domain.html` with `WithUpstreamTest`, byte-for-byte match with
+  the accepted mockup crops (layout, spacing, icons, bold lead). The fail frame
+  uses the exact production string produced by `checkFail` + `verifySecureCertificate`
+  (`certificate is for mx.other.example, not mx.example.org`), which is a few words
+  shorter than the mockup's illustrative phrasing and wraps onto 3 lines the same way.
+- `panel/audit.js` on the three real-template HTML renders at 1440 and 1280:
+  716 text nodes checked, `problems: []`.
+- Guards and tests: full `go test ./...` and `go vet ./...` pass on Linux (selfpost2),
+  Windows non-logtail `go test` and CI's pinned `staticcheck@2026.2.2` pass.

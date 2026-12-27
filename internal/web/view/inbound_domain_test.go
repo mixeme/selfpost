@@ -1,6 +1,9 @@
 package view
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // ---- One inbound domain
 
@@ -123,4 +126,23 @@ func TestInDomainsHeadStatesTheFilter(t *testing.T) {
 	// Either order of the two calls says the same.
 	p = NewInDomains(admin(), true).WithRows(nil).WithFilter(false, "", "")
 	pageHas(t, "Inbound domains", renderSignedIn(t, "in-domains", p), `Spam filter <span class="tag is-light">off</span> · 0 domains`)
+}
+
+// Test connection's outcome sits under the Upstream form's buttons with the
+// typed values kept, and the message's text is escaped (mockup design e9d50b8).
+func TestInDomainUpstreamTestResult(t *testing.T) {
+	p := inDomainFixture().WithUpstreamTest("mail.other.example", "abc", "may", false,
+		`Connection failed — mail.other.example:abc · Opportunistic TLS: port <script>alert(1)</script>. Nothing saved.`)
+	out := renderSignedIn(t, "in-domain", p)
+	pageHas(t, "Upstream test result", out,
+		`formaction="/inbound/domains/1/upstream/test"`, `<i class="ti ti-plug"></i>Test connection`,
+		`name="host" value="mail.other.example"`, `name="port" inputmode="numeric" value="abc"`,
+		`<option value="may" selected>Opportunistic</option>`,
+		`<div class="notification is-danger is-light">`, `<strong>Connection failed</strong>`,
+		`port &lt;script&gt;alert(1)&lt;/script&gt;`, `Nothing saved.`)
+	pageLacks(t, "Upstream test escapes message", out, `<script>alert(1)</script>`)
+	upPart := out[strings.Index(out, `id="upstream"`):]
+	if idxNotif, idxFormEnd := strings.Index(upPart, `class="notification is-danger`), strings.Index(upPart, `</form>`); idxNotif < 0 || idxFormEnd < 0 || idxNotif > idxFormEnd {
+		t.Error("test notification sits outside the Upstream form")
+	}
 }

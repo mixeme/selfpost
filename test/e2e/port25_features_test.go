@@ -421,6 +421,7 @@ func testInboundRelay(t *testing.T, sc *scenario) {
 	if row := rowWith(rows, "nobody@<wbr>"+inboundDomain); !strings.Contains(row, `<td class="sp-muted">—</td>`) {
 		t.Fatalf("the refused row has an upstream result:\n%s", row)
 	}
+	testInboundUpstreamTestButton(t, sc)
 	testInboundUpstreamDown(t, sc, message)
 
 	// The filter lists: an entry added in the panel is in the map file the

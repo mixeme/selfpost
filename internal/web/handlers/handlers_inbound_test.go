@@ -66,6 +66,8 @@ func inboundCall(h *Handlers, method, target string, form url.Values, p auth.Pri
 		h.HandleInboundDeleteConfirm(rec, req)
 	case strings.HasSuffix(target, "/delete") && method == http.MethodPost:
 		h.HandleInboundDelete(rec, req)
+	case strings.HasSuffix(target, "/upstream/test"):
+		h.HandleInboundUpstreamTest(rec, req)
 	case strings.HasSuffix(target, "/upstream"):
 		h.HandleInboundTransport(rec, req)
 	case strings.HasSuffix(target, "/recipients"):

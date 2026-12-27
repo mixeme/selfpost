@@ -5,6 +5,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+### Added
+
+- **Test connection button for an Inbound domain's upstream.** On the domain's
+  page (*Inbound › Domains › <domain> › Upstream*), *Test connection* checks the
+  host, port and TLS mode currently in the form — saved or still edited — from
+  the server, sending no mail and saving nothing. It checks SMTP greeting and
+  EHLO, STARTTLS for *Required* and *Verified* (plus the trusted certificate
+  chain and the upstream's name for *Verified*, Postfix's `secure` rules), and
+  reports what *Opportunistic* will actually do (STARTTLS used, clear-text
+  fallback or no STARTTLS). The result and the typed values stay in the
+  Upstream box; access follows the right to edit that domain's upstream, with
+  a per-user rate limit and a 10-second timeout (owner-accepted mockup, design
+  `e9d50b8`, 2026-12-28).
+
 ## [2.16.31] - 2026-12-27
 No migration; schema 18.
 

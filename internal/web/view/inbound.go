@@ -303,8 +303,12 @@ type InDomain struct {
 	DNS    Box
 	Record Record
 
-	Upstream       Box
-	UpstreamAction string
+	Upstream           Box
+	UpstreamAction     string
+	UpstreamTestAction string
+	// UpstreamNotice is the result of Test connection inside the form under
+	// its buttons (nil when no test has run on this render).
+	UpstreamNotice *Flash
 	Host           string
 	Port           string
 	TLSOptions     []Option
@@ -344,10 +348,11 @@ func NewInDomain(m Meta, in InDomainInput) *InDomain {
 
 		DNS: Box{No: "01", Title: "MX record", ID: "dns", Help: topicLink(HelpInbound, "Backup-MX and forwarding")},
 
-		Upstream:       Box{No: "02", Title: "Upstream", ID: "upstream", End: Plain("Not a mailbox"), Help: topicLink(HelpUpstream, "Host, port and TLS")},
-		UpstreamAction: href + "/upstream",
-		Host:           in.Host,
-		Port:           strconv.Itoa(in.Port),
+		Upstream:           Box{No: "02", Title: "Upstream", ID: "upstream", End: Plain("Not a mailbox"), Help: topicLink(HelpUpstream, "Host, port and TLS")},
+		UpstreamAction:     href + "/upstream",
+		UpstreamTestAction: href + "/upstream/test",
+		Host:               in.Host,
+		Port:               strconv.Itoa(in.Port),
 		TLSOptions: []Option{{Value: "may", Label: "Opportunistic"}, {Value: tlsModeEncrypt, Label: "Required"},
 			{Value: tlsModeSecure, Label: "Verified"}, {Value: tlsModeNone, Label: "Off"}},
 		TLSSelected: in.TLSMode,
@@ -462,6 +467,20 @@ func (p *InDomain) WithChecked(checked string) *InDomain {
 // See also, as a sending domain's page links its own log.
 func (p *InDomain) WithLog(href string) *InDomain {
 	p.logHref = href
+	return p
+}
+
+// WithUpstreamTest puts back the Upstream form's typed values and shows the
+// result of Test connection under its buttons (mockup box 02 of in-domain.html;
+// owner, 2026-12-28: "Принимаем"). The form shows what the operator typed; the
+// page's lead above still says what is saved.
+func (p *InDomain) WithUpstreamTest(host, port, tlsMode string, ok bool, message string) *InDomain {
+	p.Host, p.Port, p.TLSSelected = host, port, tlsMode
+	text := Plain(message)
+	if lead, rest, found := strings.Cut(message, " — "); found {
+		text = Rich(Strong(lead), " — "+rest)
+	}
+	p.UpstreamNotice = &Flash{Error: !ok, Text: text}
 	return p
 }
 

@@ -200,6 +200,15 @@ type inboundDetailView struct {
 	TransportErr string
 	RecipientErr string
 	AntispamErr  string
+	// UpstreamTest is set after Test connection: the form shows the values that
+	// were tested (not necessarily saved) and the result under its buttons.
+	UpstreamTest *upstreamTestResult
+}
+
+type upstreamTestResult struct {
+	host, port, tlsMode string
+	ok                  bool
+	message             string
 }
 
 // HandleInboundAntispam saves the per-domain spam filter switch (owner,
@@ -253,6 +262,9 @@ func (h *Handlers) renderInboundDetail(w http.ResponseWriter, r *http.Request, s
 		WithLog(view.InLogHref(view.InLogFilter{Domain: d.Name}, 1)).
 		WithFilter(on, d.InboundAntispam).
 		WithResult(inboundFlash(r), firstNonEmpty(extra.FormErr, extra.TransportErr, extra.RecipientErr, extra.AntispamErr))
+	if t := extra.UpstreamTest; t != nil {
+		page.WithUpstreamTest(t.host, t.port, t.tlsMode, t.ok, t.message)
+	}
 	h.view.Render(w, status, "in-domain", page)
 }
 
@@ -358,6 +370,35 @@ func (h *Handlers) HandleInboundTransport(w http.ResponseWriter, r *http.Request
 		return
 	}
 	http.Redirect(w, r, fmt.Sprintf("/inbound/domains/%d?saved=1", d.ID), http.StatusSeeOther)
+}
+
+// HandleInboundUpstreamTest runs Test connection on the Upstream form (mockup
+// design e9d50b8; owner, 2026-12-28: "Принимаем"). It tests the form's host, port
+// and TLS mode from this server without saving anything or sending mail, and
+// renders the domain page with the result in box 02 and the typed values kept.
+func (h *Handlers) HandleInboundUpstreamTest(w http.ResponseWriter, r *http.Request) {
+	d, ok := h.requireInboundDomain(w, r)
+	if !ok {
+		return
+	}
+	p, _ := h.principal(r)
+	if err := r.ParseForm(); err != nil {
+		h.renderInboundDetail(w, r, http.StatusBadRequest, d, inboundDetailView{UpstreamTest: &upstreamTestResult{
+			host: r.PostFormValue("host"), port: r.PostFormValue("port"), tlsMode: r.PostFormValue("tls_mode"),
+			message: "Invalid form submission. Nothing saved.",
+		}})
+		return
+	}
+	res := &upstreamTestResult{
+		host: r.PostFormValue("host"), port: r.PostFormValue("port"), tlsMode: r.PostFormValue("tls_mode"),
+	}
+	if h.auth != nil && !h.auth.AllowUpstreamTest(p.ID) {
+		res.message = "Too many connection checks in a short time. Try again in a few minutes. Nothing saved."
+		h.renderInboundDetail(w, r, http.StatusOK, d, inboundDetailView{UpstreamTest: res})
+		return
+	}
+	res.ok, res.message = inbound.CheckUpstream(r.Context(), res.host, res.port, res.tlsMode, h.cfg.Hostname)
+	h.renderInboundDetail(w, r, http.StatusOK, d, inboundDetailView{UpstreamTest: res})
 }
 
 func (h *Handlers) HandleInboundRecipients(w http.ResponseWriter, r *http.Request) {

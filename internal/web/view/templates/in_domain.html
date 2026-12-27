@@ -48,7 +48,11 @@
       <option value="{{.Value}}"{{if eq .Value $sel}} selected{{end}}>{{.Label}}</option>{{end}}
     </select></div></div>
     <p class="help">Required encrypts the hop without checking who answers. Verified also checks the upstream's certificate: issued by a trusted authority for the host above, which is then given by name.</p></div>
-  <button type="submit" class="button is-primary">Save upstream</button>
+  <div class="buttons">
+    <button type="submit" class="button is-primary">Save upstream</button>
+    <button type="submit" class="button" formaction="{{.UpstreamTestAction}}" title="Checks host, port and TLS with SMTP and STARTTLS from this server. Sends no mail and saves nothing."><i class="ti ti-plug"></i>Test connection</button>
+  </div>
+  {{if .UpstreamNotice}}{{template "flash" .UpstreamNotice}}{{end}}
 </form>
 {{template "body_close"}}
 {{template "box_close"}}

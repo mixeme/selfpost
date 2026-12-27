@@ -295,6 +295,7 @@ func (s *Server) muxes() (public, authed *http.ServeMux) {
 		authed.HandleFunc("GET /inbound/domains/{id}", h.HandleInboundDetail)
 		authed.HandleFunc("POST /inbound/domains/{id}/dns-recheck", h.HandleInboundDNSRecheck)
 		authed.HandleFunc("POST /inbound/domains/{id}/upstream", h.HandleInboundTransport)
+		authed.HandleFunc("POST /inbound/domains/{id}/upstream/test", h.HandleInboundUpstreamTest)
 		authed.HandleFunc("POST /inbound/domains/{id}/recipients", h.HandleInboundRecipients)
 		authed.HandleFunc("POST /inbound/domains/{id}/antispam", h.HandleInboundAntispam)
 		authed.HandleFunc("GET /inbound/domains/{id}/delete", h.HandleInboundDeleteConfirm)

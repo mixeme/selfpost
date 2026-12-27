@@ -129,3 +129,61 @@ print("" if r is None else "|".join(r))`, token)
 		t.Fatal(err)
 	}
 }
+
+// testInboundUpstreamTestButton checks the Test connection button on an
+// inbound domain's page (owner, 2026-12-28): it tests the form's unsaved
+// host/port/TLS from the container, shows the result in box 02 and leaves the
+// saved upstream untouched. Runs on the real Postfix/sink
+// stand: sink 10.77.0.11:25 speaks SMTP, 10.77.0.11:2526 refuses connections.
+func testInboundUpstreamTestButton(t *testing.T, sc *scenario) {
+	const domain = "testbtn.e2e.test"
+	resp, body, err := sc.panel.postForm("/inbound/domains", url.Values{"name": {domain}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`^/inbound/domains/(\d+)$`).FindStringSubmatch(resp.Request.URL.Path)
+	if m == nil {
+		t.Fatalf("add inbound domain for test button: landed on %s:\n%.800s", resp.Request.URL.Path, body)
+	}
+	base := "/inbound/domains/" + m[1]
+	resp, _, err = sc.panel.postForm(base+"/upstream", url.Values{"host": {"10.77.0.11"}, "port": {"2526"}, "tls_mode": {"none"}})
+	if err != nil {
+		t.Fatalf("save initial upstream: %v", err)
+	}
+	if resp.StatusCode != 200 {
+		t.Fatalf("save initial upstream: status %d", resp.StatusCode)
+	}
+
+	// Typed port 25 (sink's live SMTP) while saved port stays 2526.
+	resp, body, err = sc.panel.postForm(base+"/upstream/test", url.Values{"host": {"10.77.0.11"}, "port": {"25"}, "tls_mode": {"none"}})
+	if err != nil || resp.StatusCode != 200 {
+		t.Fatalf("test live upstream: err=%v status=%v\n%s", err, resp.StatusCode, body)
+	}
+	if !strings.Contains(body, `<div class="notification is-success is-light">`) ||
+		!strings.Contains(body, `<strong>Connection OK</strong> — 10.77.0.11:25 · Off: SMTP greeting and EHLO succeeded`) ||
+		!strings.Contains(body, `formaction="`+base+`/upstream/test"`) ||
+		!strings.Contains(body, `name="port" inputmode="numeric" value="25"`) ||
+		!strings.Contains(body, `handed to <span class="sp-mono">10.77.0.11:2526</span>`) {
+		t.Fatalf("test button live result not shown as designed:\n%.6000s", body)
+	}
+
+	// Typed closed port fails with its own reason and keeps the typed value.
+	_, body, err = sc.panel.postForm(base+"/upstream/test", url.Values{"host": {"10.77.0.11"}, "port": {"2526"}, "tls_mode": {"encrypt"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(body, `<div class="notification is-danger is-light">`) ||
+		!strings.Contains(body, `<strong>Connection failed</strong> — 10.77.0.11:2526 · Required TLS: could not connect`) ||
+		!strings.Contains(body, `name="port" inputmode="numeric" value="2526"`) {
+		t.Fatalf("test button refused result not shown:\n%.6000s", body)
+	}
+
+	// After reloading the page, the saved upstream is still the original one.
+	_, body, err = sc.panel.get(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(body, `name="port" inputmode="numeric" value="2526"`) || !strings.Contains(body, `<option value="none" selected>Off</option>`) {
+		t.Fatalf("test button saved form values it must not save:\n%.6000s", body)
+	}
+}
