@@ -5,6 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+## [2.16.33] - 2026-12-28
+No migration; schema 18.
+
 ### Changed
 
 - **Application Rate limit statistics have the same one-line layout.** The
