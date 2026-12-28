@@ -614,5 +614,5 @@ func TestDeliveryFragmentPolls(t *testing.T) {
 	h, row := serverWithDelivery(t)
 	body := getBody(t, h.HandleDeliveryFragment, "/outbound/log/"+itoa(row.ID)+"/fragment")
 	has(t, "delivery fragment", body, `id="out-message-body"`, `data-poll`,
-		`hx-get="/outbound/log/`+itoa(row.ID)+`/fragment"`, `hx-swap-oob="true"`)
+		`data-poll-get="/outbound/log/`+itoa(row.ID)+`/fragment"`, `hx-swap-oob="true"`)
 }

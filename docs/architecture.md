@@ -953,9 +953,15 @@ A polled page answers its refresh at `<page>/fragment` (`/overview/fragment`,
 same `{{define}}` block that renders the page's own box, so the first paint and
 a refresh cannot differ. HTMX refreshes them every 5 s while the operator is
 active on the page, every 30 s when the tab is visible but idle, and not at all
-when it is hidden — scheduled in `panel.js` via `data-poll`, not
-`hx-trigger="every …"`, because a trigger filter is evaluated with `new
-Function`, which the CSP forbids. The next refresh is scheduled when a
+when it is hidden — scheduled in `panel.js` via `data-poll` and `data-poll-get`,
+not `hx-trigger="every …"`, because a trigger filter is evaluated with `new
+Function`, which the CSP forbids. The URL sits in `data-poll-get`, not `hx-get`,
+so htmx itself binds no `click` trigger on the container: a tap on a sheet tag
+inside a log table must not fire a request that replaces the table. While a
+sheet popover inside a polled block is open, the block neither starts a
+scheduled refresh nor accepts a late `htmx:beforeSwap` from a request already
+in flight, so reading a sheet is never interrupted by polling. The next refresh
+is scheduled when a
 request of the box ends, however it ended: a refresh that failed - an error
 answer, the panel restarting, the network gone - is tried again after twice
 the wait, doubling with each failure in a row up to a minute, and the wait

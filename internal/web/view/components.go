@@ -303,7 +303,9 @@ type Flash struct {
 // by the box's ID, which Poll therefore requires). Used by Overview's Server
 // health box. DomainPick marks a box as one of the lists of domains on the user
 // form: panel.js hides it while the form's role is Global, which reaches every
-// domain. Poll and DomainPick add attributes only, no markup.
+// domain. Poll is rendered as data-poll and data-poll-get (not hx-get, which
+// would bind a bubbling click trigger on the box; see panel.js). Poll and
+// DomainPick add attributes only, no markup.
 type Box struct {
 	No      string
 	Icon    string

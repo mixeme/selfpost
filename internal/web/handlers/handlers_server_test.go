@@ -26,7 +26,7 @@ func TestSystemLogPageAndFragmentShowTheTail(t *testing.T) {
 
 	page := getBody(t, h.HandleSystemLog, "/server/log")
 	for _, want := range []string{
-		`<h1 class="title is-3">System log</h1>`, `hx-get="/server/log/fragment"`,
+		`<h1 class="title is-3">System log</h1>`, `data-poll-get="/server/log/fragment"`,
 		`<span class="sp-d">Sep 21 14:01:52</span> mail postfix/qmgr[58]: 4XcB9q0Lw2z1: removed`,
 		`<span class="sp-w">mail postfix/smtp[2123]`, // a deferral is amber
 		`a line the log format does not stamp`,

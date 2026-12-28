@@ -76,7 +76,7 @@ func TestHealthPageRendersEveryCheck(t *testing.T) {
 		"panel", "fatal", "exited too quickly",
 		"mail.example.com", "203.0.113.10 → no PTR record", "2026-11-08 09:14",
 		`action="/server/health/reload"`, `action="/server/health/recheck"`,
-		`hx-get="/server/health/fragment"`,
+		`data-poll-get="/server/health/fragment"`,
 		`<span class="tag is-danger is-light">error</span>`, // postfix, and the reverse DNS box
 		`id="processes"`, `id="machine"`, `id="certificate"`, `id="sockets"`, `id="hostname"`,
 		// The machine card: the bars carry their reading in an attribute (the
@@ -188,7 +188,7 @@ func TestHealthFragmentCarriesTheSameRows(t *testing.T) {
 		t.Fatalf("GET /server/health/fragment = %d:\n%s", rec.Code, out)
 	}
 	for _, want := range []string{
-		`id="health-stack" data-poll`, `hx-get="/server/health/fragment"`,
+		`id="health-stack" data-poll data-poll-get="/server/health/fragment"`,
 		`id="sockets" hx-swap-oob="true"`, `id="certificate" hx-swap-oob="true"`, `id="notification-mail" hx-swap-oob="true"`,
 		`id="machine"`, `id="processes"`, `id="sender-check"`, `id="hostname"`,
 	} {
@@ -235,7 +235,7 @@ func TestOverviewPageShowsVerdictsAndDomains(t *testing.T) {
 		`<h2>Outbound domains</h2>`, `<a href="/outbound/domains/1"><strong>example.org</strong></a>`,
 		"DKIM", "SPF", "DMARC", "1\u00a0msg", `<th>30 days</th>`,
 		`href="/server/health"`,
-		`id="health" data-poll hx-get="/overview/fragment" hx-swap="outerHTML"`,
+		`id="health" data-poll data-poll-get="/overview/fragment" hx-swap="outerHTML"`,
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("Overview is missing %q", want)
@@ -244,7 +244,7 @@ func TestOverviewPageShowsVerdictsAndDomains(t *testing.T) {
 	// The inbound relay has no service in this test, so its box is not drawn.
 	for _, gone := range []string{
 		`action="/server/health/reload"`, `action="/server/health/recheck"`, `id="processes"`, "<progress",
-		`hx-get="/server/health/fragment"`, `hx-swap-oob`, `Inbound domains`, `href="/inbound/domains"`,
+		`data-poll-get="/server/health/fragment"`, `hx-swap-oob`, `Inbound domains`, `href="/inbound/domains"`,
 	} {
 		if strings.Contains(out, gone) {
 			t.Errorf("Overview carries %q — the tables and the actions live on Health", gone)
@@ -269,7 +269,7 @@ func TestOverviewFragmentIsTheBoxAndTheHead(t *testing.T) {
 	}
 	for _, want := range []string{
 		`<div class="sp-head" id="overview-head" hx-swap-oob="true">`, `class="sp-postmark`, "Updated ",
-		`id="health" data-poll hx-get="/overview/fragment" hx-swap="outerHTML"`,
+		`id="health" data-poll data-poll-get="/overview/fragment" hx-swap="outerHTML"`,
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("the fragment is missing %q", want)

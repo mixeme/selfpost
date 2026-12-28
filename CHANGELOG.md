@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+### Fixed
+
+- **The details sheet no longer closes by itself on a phone.** On the Inbound
+  log a tap on a decision or upstream tag also bubbled to the polled table's
+  `hx-get` (`click` is htmx's default trigger for a `div`), so a background
+  request was sent at once and its response replaced the table — and removed
+  the open popover — after one round trip (about 0.1–0.25 s). Polled blocks now
+  carry their fragment URL in `data-poll-get` instead of `hx-get` and no longer
+  answer taps inside them, and a poll neither starts nor swaps over a block
+  while a sheet popover inside it is open (including a request already in
+  flight when the sheet opened).
+
 ## [2.16.32] - 2026-12-28
 No migration; schema 18.
 

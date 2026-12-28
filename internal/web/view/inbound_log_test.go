@@ -50,14 +50,15 @@ func TestInLogShowsTheRowsAndTheirFilters(t *testing.T) {
 		`A decision opens its reason, an upstream result its last reply · Allow / Deny sender opens <a href="/inbound/filter-lists">Filter lists</a> with the entry filled in`,
 	)
 	// It polls its rows (owner, 2026-12-24: log pages poll by default): the
-	// second hx-get is the table's fragment, carrying the filters and the page
-	// in force, and the foot is only marked out of band in the fragment.
+	// table's data-poll-get (not hx-get, so a tap inside it fires no htmx request)
+	// is the fragment carrying the filters and the page in force, and the foot
+	// is only marked out of band in the fragment.
 	pageHas(t, "Inbound log", out,
-		`<div class="table-container" id="in-log-rows" data-poll hx-get="/inbound/log/fragment?from=2026-09-14&amp;to=2026-09-21" hx-swap="outerHTML">`,
+		`<div class="table-container" id="in-log-rows" data-poll data-poll-get="/inbound/log/fragment?from=2026-09-14&amp;to=2026-09-21" hx-swap="outerHTML">`,
 		`<div class="sp-box-foot" id="in-log-foot">`)
 	pageLacks(t, "Inbound log", out, `← Newer`, `<th>Why</th>`, `hx-swap-oob`)
-	if strings.Count(out, `hx-get`) != 2 {
-		t.Errorf("Inbound log has %d hx-get, want the filter's and the table's", strings.Count(out, `hx-get`))
+	if strings.Count(out, `hx-get`) != 1 || strings.Count(out, `data-poll-get`) != 1 {
+		t.Errorf("Inbound log has %d hx-get and %d data-poll-get, want the filter's hx-get only and the table's data-poll-get", strings.Count(out, `hx-get`), strings.Count(out, `data-poll-get`))
 	}
 	// A message Postfix itself refused offers no way into the lists: one Deny
 	// for each of the four accepted messages, one Allow for each the filter

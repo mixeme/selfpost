@@ -52,7 +52,7 @@ func TestOutLogCarriesItsFilters(t *testing.T) {
 		`<option value="shop.example.org" selected>shop.example.org</option>`, `<option value="alerts" selected>alerts</option>`,
 		`<option value="rejected" selected>rejected</option>`, `<option value="queued">queued</option>`,
 		`name="from" value="2026-09-14"`, `name="to" value="2026-09-21"`,
-		`hx-get="/outbound/log/fragment?`+q("3")+`"`,
+		`data-poll-get="/outbound/log/fragment?`+q("3")+`"`,
 		`href="/outbound/log/7?`+q("3")+`"`,
 		`Page 3 of 5 · <a href="/outbound/log?`+q("2")+`">← Newer</a>`,
 		`<a href="/outbound/log?`+q("4")+`">Older →</a>`,

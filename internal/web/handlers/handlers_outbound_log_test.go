@@ -46,7 +46,7 @@ func TestOutLogFragmentIsTheRegionOfThePage(t *testing.T) {
 	}
 	// The poll asks for the same filters again, and never replaces the filter form.
 	has(t, "region", page, `data-poll`, `hx-swap="outerHTML"`,
-		`hx-get="/outbound/log/fragment?domain=bs.example.ru"`)
+		`data-poll-get="/outbound/log/fragment?domain=bs.example.ru"`)
 	lacks(t, "fragment", fragment, `<select`, `<form`)
 	if strings.Contains(page, "hx-swap-oob") {
 		t.Errorf("the page itself marks its foot out of band:\n%s", page)
@@ -72,7 +72,7 @@ func TestOutLogPagesKeepTheFiltersAndThePage(t *testing.T) {
 
 	second := getBody(t, h.HandleDeliveries, "/outbound/log?domain=bs.example.ru&p=2")
 	has(t, "page 2", second, `Page 2 of 2`, `<a href="/outbound/log?domain=bs.example.ru">← Newer</a>`,
-		`hx-get="/outbound/log/fragment?domain=bs.example.ru&amp;p=2"`)
+		`data-poll-get="/outbound/log/fragment?domain=bs.example.ru&amp;p=2"`)
 	lacks(t, "page 2", second, `Older →`)
 	// A row's page is opened from the page it is on and leads back to it.
 	has(t, "page 2", second, `?domain=bs.example.ru&amp;p=2">Details</a>`)
@@ -296,7 +296,7 @@ func TestOutLogFiltersByStatusAndDay(t *testing.T) {
 	}
 	body := getBody(t, h.HandleDeliveries, "/outbound/log?status=rejected&from="+today)
 	has(t, "filtered", body, `name="from" value="`+today+`"`,
-		`hx-get="/outbound/log/fragment?from=`+today+`&amp;status=rejected"`,
+		`data-poll-get="/outbound/log/fragment?from=`+today+`&amp;status=rejected"`,
 		`?from=`+today+`&amp;status=rejected">Details</a>`)
 	frag := getBody(t, h.HandleDeliveriesRows, "/outbound/log/fragment?status=rejected&from="+today)
 	if got := strings.Count(frag, `">Details</a>`); got != 3 {

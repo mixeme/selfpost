@@ -106,11 +106,11 @@ func TestInboundLogForTheGlobalRole(t *testing.T) {
 		t.Error("the rows are not newest first")
 	}
 	// It polls its rows (owner, 2026-12-24: log pages poll by default): the
-	// second hx-get is the table's fragment for the same filters and page.
+	// table's data-poll-get (not hx-get) is the fragment for the same filters and page.
 	has(t, "log", body, `id="in-log-rows" data-poll`,
-		`hx-get="/inbound/log/fragment" hx-swap="outerHTML"`)
-	if strings.Count(body, `hx-get`) != 2 {
-		t.Errorf("log has %d hx-get, want the filter's and the table's", strings.Count(body, `hx-get`))
+		`data-poll-get="/inbound/log/fragment" hx-swap="outerHTML"`)
+	if strings.Count(body, `hx-get`) != 1 || strings.Count(body, `data-poll-get`) != 1 {
+		t.Errorf("log has %d hx-get and %d data-poll-get, want the filter's hx-get only and the table's data-poll-get", strings.Count(body, `hx-get`), strings.Count(body, `data-poll-get`))
 	}
 }
 
@@ -139,7 +139,7 @@ func TestInboundLogFragmentIsTheRegionOfThePage(t *testing.T) {
 		t.Errorf("the fragment is not the page's polled region\npage:\n%s\nfragment:\n%s", region, fragment)
 	}
 	has(t, "region", region, `data-poll`, `hx-swap="outerHTML"`,
-		`hx-get="/inbound/log/fragment"`)
+		`data-poll-get="/inbound/log/fragment"`)
 	lacks(t, "fragment", fragment, `<select`, `<form`)
 	if strings.Contains(page, "hx-swap-oob") {
 		t.Errorf("the page itself marks its foot out of band:\n%s", page)

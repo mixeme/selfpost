@@ -44,7 +44,9 @@ function element(id, attrs, children) {
     getAttribute(n) { return n in this.attrs ? this.attrs[n] : null; },
     removeAttribute(n) { delete this.attrs[n]; },
     querySelectorAll(sel) {
-      return sel === "[data-poll]" ? this.children.filter((e) => e.hasAttribute("data-poll")) : [];
+      if (sel === "[data-poll]") return this.children.filter((e) => e.hasAttribute("data-poll"));
+      if (sel === "[popover]") return this.popovers || [];
+      return [];
     },
   };
 }
@@ -75,14 +77,17 @@ function activity() {
   (listeners.document.mousemove || []).forEach((fn) => fn({}));
 }
 function fireBody(type, detail) {
-  (listeners.body[type] || []).forEach((fn) => fn({ type, detail, target: detail.elt }));
+  const ev = { type, detail, target: detail.elt, defaultPrevented: false };
+  ev.preventDefault = () => { ev.defaultPrevented = true; };
+  (listeners.body[type] || []).forEach((fn) => fn(ev));
+  return ev;
 }
 function fireDocument(type, detail) {
   (listeners.document[type] || []).forEach((fn) => fn({ type, detail, target: detail.elt }));
 }
 
 // The page as it loads: one polled box, already holding a fresh reading.
-const box = element("overview-stats", { "data-poll": "", "hx-get": "/overview/stats" });
+const box = element("overview-stats", { "data-poll": "", "data-poll-get": "/overview/stats" });
 inPage = { [box.id]: box };
 
 vm.runInNewContext(fs.readFileSync(process.argv[2], "utf8"), {
@@ -124,7 +129,7 @@ check(pendingDelays().join() === "5000", "after failures and a success: waits " 
 // A swap replaced the box: the event that reaches the body comes from a
 // parent and names the old box as its target; the new one is scheduled.
 timers = [];
-const fresh = element("overview-stats", { "data-poll": "", "hx-get": "/overview/stats" });
+const fresh = element("overview-stats", { "data-poll": "", "data-poll-get": "/overview/stats" });
 inPage = { [fresh.id]: fresh };
 activity();
 fireBody("htmx:afterRequest", { target: box, elt: { id: "main" }, successful: true });
@@ -157,18 +162,51 @@ check(timers.length === 0, "a request of a box that does not poll scheduled a re
 // whether it is the inserted root or a descendant of it.
 timers = [];
 activity();
-const inserted = element("inserted-poll", { "data-poll": "", "hx-get": "/inserted" });
+const inserted = element("inserted-poll", { "data-poll": "", "data-poll-get": "/inserted" });
 inPage[inserted.id] = inserted;
 fireDocument("htmx:load", { elt: inserted });
 check(pendingDelays().join() === "5000", "an inserted polled root: waits " + pendingDelays() + ", want 5000");
 
 timers = [];
-const nested = element("nested-poll", { "data-poll": "", "hx-get": "/nested" });
+const nested = element("nested-poll", { "data-poll": "", "data-poll-get": "/nested" });
 inPage[nested.id] = nested;
 fireDocument("htmx:load", { elt: element("inserted-parent", {}, [nested]) });
 check(pendingDelays().join() === "5000", "an inserted polled descendant: waits " + pendingDelays() + ", want 5000");
 advance(5000);
 check(requests[requests.length - 1].ctx.source === nested, "the inserted descendant's refresh is not its own");
+
+// A sheet popover inside a polled box holds the refresh off: replacing the
+// box would remove the open popover from the DOM. Once it closes, the next
+// turn asks again (owner's phone recording, 2026-12-28).
+timers = [];
+activity();
+const sheet = { open: true, matches: (sel) => sel === ":popover-open" && sheet.open };
+const withSheet = element("in-log-rows", { "data-poll": "", "data-poll-get": "/inbound/log/fragment" });
+withSheet.popovers = [sheet];
+inPage[withSheet.id] = withSheet;
+fireDocument("htmx:load", { elt: withSheet });
+const beforeOpen = requests.length;
+advance(5000);
+check(requests.length === beforeOpen, "a refresh was sent while a sheet inside the box is open");
+check(pendingDelays().join() === "5000", "after holding a refresh for an open sheet: waits " + pendingDelays() + ", want 5000");
+sheet.open = false;
+advance(5000);
+check(requests.length === beforeOpen + 1, "no refresh after the sheet closed");
+check(requests[requests.length - 1].path === "/inbound/log/fragment", "refresh URL read from data-poll-get: " + requests[requests.length - 1].path);
+
+// A request already in flight is not allowed to swap over an open sheet.
+sheet.open = true;
+timers = [];
+const xhr = {};
+let beforeSwapEv = fireBody("htmx:beforeSwap", { target: withSheet, elt: withSheet, xhr });
+check(beforeSwapEv.defaultPrevented === true, "htmx:beforeSwap on a box with an open sheet was not cancelled");
+// htmx returns before setting detail.successful; afterRequest still fires and
+// must schedule 5 s (active), not double the failure backoff to 10 s.
+fireBody("htmx:afterRequest", { target: withSheet, elt: withSheet, xhr });
+check(pendingDelays().join() === "5000", "after a held swap: waits " + pendingDelays() + ", want 5000");
+sheet.open = false;
+beforeSwapEv = fireBody("htmx:beforeSwap", { target: withSheet, elt: withSheet, xhr: {} });
+check(beforeSwapEv.defaultPrevented === false, "htmx:beforeSwap cancelled with no open sheet");
 
 if (failures.length) {
   console.log(failures.join("\n"));

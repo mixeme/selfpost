@@ -1,6 +1,6 @@
 {{/* The polled part of the Inbound log, in the page and in its fragment (GET
      /inbound/log/fragment) alike, so the two cannot drift apart: the table,
-     which polls (panel.js reads its id and data-poll; the response replaces
+     which polls (panel.js reads its id and data-poll-get; the response replaces
      it), and the foot under it, which the fragment marks to be swapped in by
      its id (.Foot.OOB) so the page count follows the rows. With no rows the
      foot's place is a bare div with the same id, never the foot itself: the
@@ -9,7 +9,7 @@
      htmx:oobErrorNoTarget instead of swapping), so a page that opened empty
      must still hold the id the first rows are swapped in over. The log polls
      by default (owner, 2026-12-24: «log pages poll by default»). */}}
-{{define "in_log_rows"}}<div class="table-container" id="in-log-rows" data-poll hx-get="{{.PollURL}}" hx-swap="outerHTML">
+{{define "in_log_rows"}}<div class="table-container" id="in-log-rows" data-poll data-poll-get="{{.PollURL}}" hx-swap="outerHTML">
 {{if .Rows}}<table class="table is-fullwidth is-hoverable">
   <thead><tr><th>Time</th><th>From</th><th>To</th><th>Subject</th><th>Decision</th><th>Upstream</th><th></th></tr></thead>
   <tbody>{{range .Rows}}

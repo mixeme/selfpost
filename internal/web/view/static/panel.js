@@ -312,8 +312,14 @@
   });
 
   // --- Adaptive monitoring polling ---------------------------------------
-  // The monitoring blocks carry data-poll and hx-get, and panel.js asks for
-  // every refresh: 5 s while the operator is active on the page, 30 s when
+  // The monitoring blocks carry data-poll and data-poll-get (not hx-get: htmx
+  // binds any hx-get element to its default trigger, and for a div that trigger
+  // is a bubbling click — htmx 2.0.4, src/htmx.js processVerbs() and
+  // getTriggerSpecs(). A tap on a sheet_tag button inside a table with hx-get
+  // therefore also fired a GET on the container, and its outerHTML swap removed
+  // the open popover after one round trip: on a phone the details sheet flashed
+  // and shut, 2026-12-28). panel.js asks for every refresh itself: 5 s while
+  // the operator is active on the page, 30 s when
   // the tab is visible but idle, and nothing while the tab is hidden. The page
   // already holds a fresh reading, so the first refresh waits its turn too:
   // until 2.16.13 each block asked again at once (hx-trigger="load"), and the
@@ -349,12 +355,35 @@
     return n ? Math.min(base * Math.pow(2, n), pollMaxMs) : base;
   }
 
+  // A sheet popover is markup inside its trigger's table cell. Replacing the
+  // polled block removes an open popover from the DOM and closes it.
+  function hasOpenPopover(el) {
+    if (!el || typeof el.querySelectorAll !== "function") {
+      return false;
+    }
+    try {
+      var nodes = el.querySelectorAll("[popover]");
+      for (var i = 0; i < nodes.length; i++) {
+        if (nodes[i].matches(":popover-open")) {
+          return true;
+        }
+      }
+    } catch (e) {
+      // A browser without :popover-open never opens a popover either.
+    }
+    return false;
+  }
+
   // The box is the request's source, so htmx fires the request's events on
   // it and not on the body (htmx 2.0.4, src/htmx.js ajaxHelper():
   // issueAjaxRequest(verb, path, resolveTarget(context.source), ...), and
   // with no source issueAjaxRequest() falls back to the document's body).
   function triggerPoll(el) {
-    var done = htmx.ajax("GET", el.getAttribute("hx-get"), {
+    var url = el.getAttribute("data-poll-get");
+    if (!url) {
+      return;
+    }
+    var done = htmx.ajax("GET", url, {
       source: el,
       target: "#" + el.id,
       swap: el.getAttribute("hx-swap") || "outerHTML"
@@ -393,13 +422,32 @@
       if (!current || !current.hasAttribute("data-poll")) {
         return;
       }
-      if (document.hidden) {
+      if (document.hidden || hasOpenPopover(current)) {
         schedulePoll(current);
         return;
       }
       triggerPoll(current);
     }, pollDelayMs(id));
   }
+
+  // A refresh already in flight when the operator opened a sheet must not
+  // swap the open popover away either. Cancelling htmx:beforeSwap skips the
+  // swap in htmx 2.0.4 (src/htmx.js handleAjaxResponse(): `if
+  // (!triggerEvent(target, 'htmx:beforeSwap', beforeSwapDetails)) return`),
+  // and xhr.onload still fires htmx:afterRequest right after it, so the
+  // afterRequest handler below schedules the next refresh as usual. That
+  // early return happens before handleAjaxResponse sets responseInfo.successful,
+  // so mark the xhr and read the mark in afterRequest: a held swap is not a
+  // failed refresh and must not double the poll backoff.
+  document.body.addEventListener("htmx:beforeSwap", function (ev) {
+    var target = ev.detail && ev.detail.target;
+    if (target && target.hasAttribute && target.hasAttribute("data-poll") && hasOpenPopover(target)) {
+      if (ev.detail.xhr) {
+        ev.detail.xhr.spSheetHold = true;
+      }
+      ev.preventDefault();
+    }
+  });
 
   // The next refresh is scheduled when a request of the box ends, however
   // it ended. htmx 2.0.4, src/htmx.js issueAjaxRequest(): htmx:afterRequest
@@ -418,7 +466,7 @@
     if (!el || !el.hasAttribute("data-poll")) {
       return;
     }
-    if (ev.detail.successful) {
+    if (ev.detail.successful || (ev.detail.xhr && ev.detail.xhr.spSheetHold)) {
       delete pollFailures[el.id];
     } else {
       pollFailures[el.id] = (pollFailures[el.id] || 0) + 1;
