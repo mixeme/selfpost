@@ -130,6 +130,10 @@ func TestDomainSettingsPageHasItsBoxes(t *testing.T) {
 		`action="/outbound/domains/1/settings/ratelimit"`, `action="/outbound/domains/1/settings/export"`,
 		`name="encrypt" value="1" checked`, `minlength="12"`, `<h2>Delete domain</h2>`, `Removes the DKIM key.`)
 	lacks(t, "settings", body, `value="hosted"`, `name="clear"`, `ratelimit/recalc`)
+	// One-line statistics foot in the Rate limit box (mockup b337377).
+	if !strings.Contains(body, `<div class="sp-box-foot"><span>`) || !strings.Contains(body, ` · peak `) || !strings.Contains(body, ` · average `) {
+		t.Errorf("settings page is missing the one-line statistics foot")
+	}
 }
 
 func TestDomainSettingsShowsTheRateLimit(t *testing.T) {

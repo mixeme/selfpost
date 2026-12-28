@@ -629,6 +629,9 @@ type OutDomainSettings struct {
 	LimitAction  string
 	RecalcAction string
 	LimitNote    Text
+	// LimitStats is the window's send statistics as one phrase in the foot of
+	// the Rate limit box, beside the form (owner-accepted mockup b337377).
+	LimitStats *Foot
 
 	CanDelete  bool
 	Delete     Box
@@ -770,6 +773,21 @@ func (p *OutDomainSettings) WithRateLimit(r DomainRateLimit) *OutDomainSettings 
 	p.LimitNote = Rich("Applies to every sender on this domain and cannot exceed level 1 (",
 		strconv.Itoa(r.L1Messages)+" messages / "+strconv.Itoa(r.L1Window)+" s per client IP, set in ", Code(".env"),
 		"). An application may carry its own limit above or below this one.")
+	return p
+}
+
+// WithLimitStats sets the statistics foot of the Rate limit box as one line,
+// continuing one phrase after peak: "30 days: 3 840 msg · peak 96/h · average
+// 5.3 msg/h". A two-column sp-facts grid inside the flex foot shrank to one
+// column and stacked the facts over an empty half of the foot (owner,
+// 2026-12-28: "Поставить в одну строчку, чтобы не было пустого места", then
+// "поставить average после peak, как продолжение той же фразы"). The window is
+// the one DomainSendStats and the auto limit already use.
+func (p *OutDomainSettings) WithLimitStats(total, peak int64, avg string, days int) *OutDomainSettings {
+	p.LimitStats = &Foot{Text: Rich(
+		plural(int64(days), "day", "days")+": ", Strong(FormatMessages(total)),
+		" · peak ", Strong(FormatCount(peak)+"/h"),
+		" · average ", Strong(avg+" msg/h"))}
 	return p
 }
 

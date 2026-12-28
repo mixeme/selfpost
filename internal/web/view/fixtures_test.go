@@ -261,6 +261,7 @@ func outDomainSettingsFixture() *OutDomainSettings {
 		{Value: ReportCustom, Label: "A specific address"},
 	}, ReportCustom, "reports@acme.io", "mix@example.org")
 	p.WithExport(12)
+	p.WithLimitStats(3840, 96, "5.3", 30)
 	return p.WithRateLimit(DomainRateLimit{
 		Active: true, Auto: true, MaxMessages: "288", Window: "3600", Multiplier: "2.5",
 		Computed: "288", Peak: 96, Updated: "2026-10-09 03:00",

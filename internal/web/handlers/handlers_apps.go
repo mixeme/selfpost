@@ -212,6 +212,7 @@ func (h *Handlers) renderDomainSettings(w http.ResponseWriter, r *http.Request, 
 		WithReportAddress(options, selected, custom, mine).
 		WithExport(validate.MinSecretFilePasswordLen).
 		WithRateLimit(rate).
+		WithLimitStats(stats.Total, stats.PeakPerHour, fmt.Sprintf("%.1f", stats.AvgPerHour), stats.WindowDays).
 		WithResult("", sv.Err)
 	h.view.Render(w, status, "out-domain-settings", page)
 }

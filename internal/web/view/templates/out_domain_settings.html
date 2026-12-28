@@ -73,6 +73,7 @@
 </div>
 <p class="sp-muted mt-4">{{template "inline" .LimitNote}}</p>
 {{template "body_close"}}
+{{if .LimitStats}}{{template "box_foot" .LimitStats}}{{end}}
 {{template "box_close"}}
 {{if .CanDelete}}
 {{template "box_open" .Delete}}

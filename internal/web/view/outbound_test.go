@@ -239,6 +239,8 @@ func TestOutDomainSettingsHasAFormPerBox(t *testing.T) {
 	pageLacks(t, "Settings", out, `name="auth_allowed_ips"`, `auth_ip_restrict`)
 	// The rate-limit form's Save button is outside the form and points at it.
 	pageHas(t, "Settings", out, `<form class="sp-form mb-3" id="rate-limit"`, `form="rate-limit">Save limit`)
+	// Statistics sit in one phrase in the box foot, not a stacked facts grid.
+	pageHas(t, "Settings stats foot", out, "<div class=\"sp-box-foot\"><span>30 days: <strong>3\u00a0840\u00a0msg</strong> · peak <strong>96/h</strong> · average <strong>5.3 msg/h</strong></span></div>")
 }
 
 func TestOutDomainSettingsStatesTheFixtureDoesNotDraw(t *testing.T) {

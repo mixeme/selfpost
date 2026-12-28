@@ -7,6 +7,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ### Added
 
+- **Domain Rate limit card carries the send statistics.** The Rate limit box on
+  *Outbound › Domains › <domain> › Domain settings* now ends with one line of
+  the window's statistics — `30 days: … msg · peak …/h · average … msg/h` — from
+  the same `DomainSendStats` reading that computes the auto limit, shown in
+  every limit mode just like on the application's Rate limit card
+  (owner-accepted mockup `b337377`, 2026-12-28).
 - **Inbound domain page says whether SelfPost is primary or backup MX.** When
   an MX of the domain points at `SELFPOST_HOSTNAME`, the MX record card carries
   a neutral role tag next to *published*: `primary MX` when its preference
