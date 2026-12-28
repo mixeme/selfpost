@@ -104,7 +104,8 @@ func (h *Handlers) renderDomain(w http.ResponseWriter, r *http.Request, status i
 
 // dnsCheck is a DNS result as the view reads it.
 func dnsCheck(r dnscheck.Result) view.DNSCheck {
-	return view.DNSCheck{Status: string(r.Status), Detail: r.Detail, Found: r.Records}
+	return view.DNSCheck{Status: string(r.Status), Detail: r.Detail, Found: r.Records,
+		MXRole: r.MXRole, MXSelfPref: r.MXSelfPref, MXMinPref: r.MXMinPref, MXPrimary: r.MXPrimary}
 }
 
 // reportSource says in words where a domain's DMARC reports go, for the note

@@ -257,7 +257,7 @@ func (h *Handlers) renderInboundDetail(w http.ResponseWriter, r *http.Request, s
 		ID: d.ID, Name: d.Name, DNSStatus: string(mx.Status), Host: d.Host, Port: d.Port, TLSMode: d.TLSMode,
 		RecipientMode: d.RecipientMode, RecipientCount: d.RecipientCount, Addresses: d.Recipients,
 	}).
-		WithMX(h.cfg.Hostname, view.DNSCheck{Status: string(mx.Status), Detail: mx.Detail, Found: mx.Records}).
+		WithMX(h.cfg.Hostname, dnsCheck(mx)).
 		WithChecked(checked).
 		WithLog(view.InLogHref(view.InLogFilter{Domain: d.Name}, 1)).
 		WithFilter(on, d.InboundAntispam).

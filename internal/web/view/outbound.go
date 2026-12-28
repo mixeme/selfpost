@@ -131,6 +131,13 @@ type DNSCheck struct {
 	Status string
 	Detail string
 	Found  []string
+	// MX role fields, set only by an Inbound MX check (dnscheck.Result): when
+	// MXRole is "primary" or "backup" the MX record head shows that role and
+	// Value names this server's own MX preference.
+	MXRole     string
+	MXSelfPref uint16
+	MXMinPref  uint16
+	MXPrimary  string
 }
 
 // applyCheck puts a check's verdict on a record: the status tag and, when the

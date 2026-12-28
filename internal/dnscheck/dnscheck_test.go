@@ -496,6 +496,46 @@ func TestInboundMXMissingThisServer(t *testing.T) {
 	}
 }
 
+func TestInboundMXRole(t *testing.T) {
+	cases := []struct {
+		name     string
+		mxs      []*net.MX
+		selfHost string
+		wantRole string
+		wantSelf uint16
+		wantMin  uint16
+		wantPrim string
+	}{
+		{"sole MX at preference 0 is primary", []*net.MX{{Host: "Mail.Example.org.", Pref: 0}}, "mail.example.org", "primary", 0, 0, "0 mail.example.org."},
+		{"sole MX is primary", []*net.MX{{Host: "mail.example.org.", Pref: 10}}, "mail.example.org", "primary", 10, 10, "10 mail.example.org."},
+		{"lowest preference beats higher other MX", []*net.MX{{Host: "mx.other.net.", Pref: 20}, {Host: "mail.example.org.", Pref: 10}}, "mail.example.org", "primary", 10, 10, "10 mail.example.org."},
+		{"tied lowest preference is primary", []*net.MX{{Host: "mx.other.net.", Pref: 10}, {Host: "mail.example.org.", Pref: 10}}, "mail.example.org", "primary", 10, 10, "10 mx.other.net."},
+		{"higher preference is backup and uses lowest self record", []*net.MX{{Host: "mx.other.net.", Pref: 5}, {Host: "mail.example.org.", Pref: 20}, {Host: "mail.example.org.", Pref: 30}}, "mail.example.org", "backup", 20, 5, "5 mx.other.net."},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := &fakeResolver{mx: map[string][]*net.MX{"example.org": tc.mxs}}
+			got := newTestChecker(f).InboundMX("example.org", tc.selfHost, false)
+			if got.Status != health.StatusOK {
+				t.Fatalf("status = %q, want ok (%s)", got.Status, got.Detail)
+			}
+			if got.MXRole != tc.wantRole || got.MXSelfPref != tc.wantSelf || got.MXMinPref != tc.wantMin {
+				t.Errorf("role/prefs = %q/%d/%d, want %q/%d/%d", got.MXRole, got.MXSelfPref, got.MXMinPref, tc.wantRole, tc.wantSelf, tc.wantMin)
+			}
+			if got.MXPrimary != tc.wantPrim {
+				t.Errorf("MXPrimary = %q, want %q", got.MXPrimary, tc.wantPrim)
+			}
+		})
+	}
+
+	// No MX points at this server: the role is empty even though MX records exist.
+	f := &fakeResolver{mx: map[string][]*net.MX{"example.org": {{Host: "mx.other.net.", Pref: 10}}}}
+	got := newTestChecker(f).InboundMX("example.org", "mail.example.org", false)
+	if got.Status != health.StatusError || got.MXRole != "" || got.MXSelfPref != 0 || got.MXMinPref != 0 {
+		t.Errorf("unmatched MX role fields: %+v, want empty role and zero prefs with error status", got)
+	}
+}
+
 func TestInboundMXAbsent(t *testing.T) {
 	got := newTestChecker(&fakeResolver{}).InboundMX("none.example", "mail.example.org", false)
 	if got.Status != health.StatusError {

@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+### Added
+
+- **Inbound domain page says whether SelfPost is primary or backup MX.** When
+  an MX of the domain points at `SELFPOST_HOSTNAME`, the MX record card carries
+  a neutral role tag next to *published*: `primary MX` when its preference
+  number is the lowest published (alone or tied with other MX records),
+  `backup MX` when a lower number belongs to another MX. The card's note and
+  help line show the priorities and the current primary MX, and *Value to
+  publish* keeps this server's published preference (so it is no longer
+  rewritten to 10 on a backup). When no MX points here, no role tag is shown.
+  The Inbound domain list is unchanged (owner-accepted mockup `e5e8bef`,
+  2026-12-28).
+
 ### Fixed
 
 - **The details sheet no longer closes by itself on a phone.** On the Inbound

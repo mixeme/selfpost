@@ -416,7 +416,8 @@ func inDomainFixture() *InDomain {
 	p := NewInDomain(admin(), InDomainInput{ID: 1, Name: "lists.example.org", DNSStatus: "ok", Host: "mx.internal", Port: 25,
 		TLSMode: "encrypt", RecipientMode: "list", RecipientCount: 4,
 		Addresses: []string{"announce@lists.example.org", "dev@lists.example.org", "owner@lists.example.org", "security@lists.example.org"}})
-	p.WithMX("mail.example.org", DNSCheck{Status: "ok", Found: []string{"10 mail.example.org."}})
+	p.WithMX("mail.example.org", DNSCheck{Status: "ok", Found: []string{"10 mx1.example.org.", "20 mail.example.org."},
+		MXRole: "backup", MXSelfPref: 20, MXMinPref: 10, MXPrimary: "10 mx1.example.org."})
 	p.WithChecked("1 min ago").WithLog("/inbound/log?domain=lists.example.org")
 	p.WithFilter(true, true)
 	return p

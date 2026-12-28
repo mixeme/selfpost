@@ -401,6 +401,22 @@ func MXRecord(domain, hostname string, c DNSCheck) Record {
 	r := Record{Name: "MX", Note: Plain("Keep any existing primary MX if this is a backup-MX"),
 		Host: domain, Type: "MX", Value: "10 " + strings.TrimSuffix(hostname, ".") + "."}
 	applyCheck(&r, c, nil, nil)
+	// Only a published MX has a role: an MX that is missing, wrong or not
+	// checked yet keeps the check's own verdict and the default value to add.
+	// The value field carries this server's published preference, so copying
+	// it again does not change a backup's number back to 10 (owner, 2026-12-28).
+	if c.Status == "ok" && (c.MXRole == "primary" || c.MXRole == "backup") {
+		pref := strconv.Itoa(int(c.MXSelfPref))
+		r.Role = Tag{Status: "off", Label: c.MXRole + " MX"}
+		r.Value = pref + " " + strings.TrimSuffix(hostname, ".") + "."
+		r.Note = Plain("MX priority " + pref)
+		if c.MXRole == "backup" {
+			r.Note = Plain("MX priority " + pref + " · primary " + strconv.Itoa(int(c.MXMinPref)))
+			r.ValueHelp = Rich("Primary in DNS is ", Code(c.MXPrimary), " — senders try the lowest preference number first.")
+		} else {
+			r.ValueHelp = Plain("The lowest MX preference in DNS — senders deliver to this server first.")
+		}
+	}
 	return r
 }
 

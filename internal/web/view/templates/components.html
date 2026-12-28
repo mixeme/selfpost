@@ -148,7 +148,7 @@
 {{if .Problem}}<p class="help is-danger">{{template "inline" .Problem}}</p>
 {{end}}</div>
 {{end}}{{if .Folded}}</details>{{else}}</div>{{end}}{{end}}
-{{define "dns_record_head"}}<h3>{{.Name}}</h3>{{if .Status.Status}}{{template "tag" .Status}}{{end}}{{if .Note}}<small>{{template "inline" .Note}}</small>{{end}}{{end}}
+{{define "dns_record_head"}}<h3>{{.Name}}</h3>{{if .Status.Status}}{{template "tag" .Status}}{{end}}{{if .Role.Label}}{{template "tag" .Role}}{{end}}{{if .Note}}<small>{{template "inline" .Note}}</small>{{end}}{{end}}
 
 {{/* record_open starts the padded block a record sits in and record_close ends
      it, for what is not a DNS record but is laid out like one: the fields of a

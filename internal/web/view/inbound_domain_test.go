@@ -13,7 +13,7 @@ func TestInDomainShowsTheMockupsBoxes(t *testing.T) {
 		`<h1 class="title is-3">lists.example.org</h1>`, `<b>OK</b>`, `<span>MX POINTS HERE</span>`,
 		`Accepted on port 25, handed to <span class="sp-mono">mx.internal:25</span> over required TLS · 4 recipients`,
 		`action="/inbound/domains/1/dns-recheck"`, `Re-check DNS`,
-		`<h2>MX record</h2>`, `<span class="tag is-success is-light">published</span>`, `value="10 mail.example.org."`,
+		`<h2>MX record</h2>`, `<span class="tag is-success is-light">published</span>`, `<span class="tag is-light">backup MX</span>`, `value="20 mail.example.org."`,
 		`<h2>Upstream</h2>`, `action="/inbound/domains/1/upstream"`, `name="host" value="mx.internal"`, `name="port" inputmode="numeric" value="25"`,
 		`name="tls_mode"`, `<option value="encrypt" selected>Required</option>`,
 		`<h2>Valid recipients</h2>`, `action="/inbound/domains/1/recipients"`, `name="recipient_mode" data-list-mode="list"`,
@@ -68,6 +68,35 @@ func TestInDomainSpamFilterBoxInTheFourCases(t *testing.T) {
 	pageHas(t, "no server filter, domain role", out,
 		`Turning the filter on is a server setting, set by the server&#39;s administrator.`)
 	pageLacks(t, "no server filter, domain role", out, `INBOUND_ANTISPAM_MILTER`)
+}
+
+// The role tag sits beside the green published tag only when an MX points here:
+// neutral tag is-light, the value field keeps this server's own preference.
+func TestInDomainMXRoleTag(t *testing.T) {
+	page := func(c DNSCheck) string {
+		return renderSignedIn(t, "in-domain", NewInDomain(admin(), InDomainInput{ID: 1, Name: "lists.example.org", DNSStatus: c.Status, Host: "mx.internal", Port: 25, TLSMode: "encrypt", RecipientMode: "list", RecipientCount: 4}).
+			WithMX("mail.example.org", c).WithFilter(true, true))
+	}
+
+	back := page(DNSCheck{Status: "ok", MXRole: "backup", MXSelfPref: 20, MXMinPref: 10, MXPrimary: "10 mx1.example.org.", Found: []string{"10 mx1.example.org.", "20 mail.example.org."}})
+	pageHas(t, "backup role", back,
+		`<span class="tag is-success is-light">published</span><span class="tag is-light">backup MX</span>`,
+		`MX priority 20 · primary 10`, `value="20 mail.example.org."`, `Primary in DNS is`, `10 mx1.example.org.</code>`)
+	pageLacks(t, "backup role", back, `is-primary is-light">backup MX`, `value="10 mail.example.org."`)
+
+	prim := page(DNSCheck{Status: "ok", MXRole: "primary", MXSelfPref: 10, MXMinPref: 10, MXPrimary: "10 mail.example.org."})
+	pageHas(t, "primary role", prim,
+		`<span class="tag is-light">primary MX</span>`,
+		`<small>MX priority 10</small>`, `value="10 mail.example.org."`, `The lowest MX preference in DNS — senders deliver to this server first.`)
+
+	for _, c := range []DNSCheck{
+		{Status: "error", MXRole: "backup", MXSelfPref: 20, MXMinPref: 10, Found: []string{"10 mx1.example.org."}},
+		{Status: "unknown"},
+		{Status: "ok"}, // defensive: an ok result without a computed role still has no tag
+	} {
+		out := page(c)
+		pageLacks(t, "no role without a published MX", out, `>primary MX</span>`, `>backup MX</span>`, `MX priority`)
+	}
 }
 
 // The stamp, the record's tag and the menu say the same about the MX check.

@@ -43,6 +43,18 @@ type Result struct {
 	// Records is what was actually found in DNS, shown verbatim so the
 	// operator can compare it with what they published.
 	Records []string
+
+	// InboundMX role fields (only InboundMX fills them): MXRole is "primary"
+	// when an MX pointing at this server has the lowest preference published
+	// for the domain (alone or tied), "backup" when a lower number belongs to
+	// another MX, and "" when no MX points at this server. MXSelfPref is this
+	// server's lowest preference among its own MX records, MXMinPref the
+	// domain's lowest preference overall, and MXPrimary one lowest-preference
+	// record as "pref host." (what ValueHelp cites when this server is backup).
+	MXRole     string
+	MXSelfPref uint16
+	MXMinPref  uint16
+	MXPrimary  string
 }
 
 // Server is the state of the server's own name in DNS: the addresses
@@ -267,8 +279,9 @@ func (c *Checker) Forget(domainName string) {
 }
 
 // InboundMX reports whether any MX for name points at this server's hostname
-// (the inbound-relay check). Other MX values are the domain's own primaries
-// and are not an error. force skips the cache.
+// (the inbound-relay check) and which role that MX plays by preference: lowest
+// number (alone or tied) is primary, a higher number is backup (RFC 5321 § 5.1).
+// Other MX values are not an error either way. force skips the cache.
 func (c *Checker) InboundMX(name, hostname string, force bool) Result {
 	key := name + "\x00" + hostname
 	if !force {
@@ -324,19 +337,35 @@ func (c *Checker) checkInboundMX(ctx context.Context, name, hostname string) Res
 
 	want := normalizeName(hostname)
 	var records []string
-	matched := false
+	var minPref, selfMinPref uint16
+	var minHost string
+	var haveMin, selfMatched bool
 	for _, mx := range mxs {
 		host := normalizeName(mx.Host)
 		records = append(records, fmt.Sprintf("%d %s.", mx.Pref, host))
+		if !haveMin || mx.Pref < minPref {
+			haveMin, minPref, minHost = true, mx.Pref, host
+		}
 		if host == want {
-			matched = true
+			if !selfMatched || mx.Pref < selfMinPref {
+				selfMinPref = mx.Pref
+			}
+			selfMatched = true
 		}
 	}
-	if matched {
+	if selfMatched {
+		role := "primary"
+		if selfMinPref > minPref {
+			role = "backup"
+		}
 		return Result{
-			Status:  health.StatusOK,
-			Detail:  fmt.Sprintf("An MX points at %s (this server). Other MX values are the domain's own primaries — they are not an error.", hostname),
-			Records: records,
+			Status:     health.StatusOK,
+			Detail:     fmt.Sprintf("An MX points at %s (this server). Other MX records are not an error.", hostname),
+			Records:    records,
+			MXRole:     role,
+			MXSelfPref: selfMinPref,
+			MXMinPref:  minPref,
+			MXPrimary:  fmt.Sprintf("%d %s.", minPref, minHost),
 		}
 	}
 	return Result{

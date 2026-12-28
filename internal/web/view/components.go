@@ -460,10 +460,14 @@ type HealthCard struct {
 // Record is the input of dns_record: one DNS record. Host and Type say where
 // and what, Value is what to publish (a textarea of ValueRows lines when it is
 // long, as a DKIM key is), InDNS what the resolver returned — set only on a
-// mismatch, with Problem saying what is wrong and the fix.
+// mismatch, with Problem saying what is wrong and the fix. Role, when its Label
+// is set, is a tag right after Status in the record's head — on an Inbound MX
+// record, primary MX or backup MX as a neutral tag (Status "off"), next to the
+// green published tag of the DNS check (owner-accepted mockup 2026-12-28).
 type Record struct {
 	Name      string
 	Status    Tag
+	Role      Tag
 	Note      Text
 	Host      string
 	Type      string
