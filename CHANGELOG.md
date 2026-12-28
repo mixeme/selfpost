@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+### Changed
+
+- **Application Rate limit statistics have the same one-line layout.** The
+  foot of the Rate limit box on an application's page now reads `30 days: … msg
+  · peak …/h · average … msg/h` on a single line — the same phrase as the
+  domain's Rate limit card, instead of two stacked fact rows over an empty
+  half of the foot (owner-accepted mockup `7a8af95`, 2026-12-28).
+
 ### Added
 
 - **Domain Rate limit card carries the send statistics.** The Rate limit box on

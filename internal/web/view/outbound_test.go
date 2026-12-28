@@ -314,7 +314,7 @@ func TestOutAppFormIsOneForm(t *testing.T) {
 	out := renderSignedIn(t, "out-app", outAppFixture())
 	pageHas(t, "Application", out,
 		`<h1 class="title is-3 sp-mono">prod-server</h1>`, `<p class="sp-kicker"><a href="/outbound/domains">Outbound domains</a> / <a href="/outbound/domains/1">example.org</a> / Applications /</p>`,
-		`<dt>30 days of mail</dt>`, `<dt>Average</dt><dd>1.5 msg/h</dd>`, // the window's mail: in the Rate limit box's foot, not under the title
+		"<div class=\"sp-box-foot\"><span>30 days: <strong>1\u00a0102\u00a0msg</strong> · peak <strong>96/h</strong> · average <strong>1.5 msg/h</strong></span></div>", // the window's mail in one line in the Rate limit box's foot
 		// the head's two buttons: both are POSTs, and each asks first
 		`action="/outbound/domains/1/applications/1/password" data-confirm="Generate a new password for prod-server?`,
 		`action="/outbound/domains/1/applications/1/delete" data-confirm="Delete application prod-server?`,
@@ -353,7 +353,7 @@ func TestOutAppNewFormAddsAnApplication(t *testing.T) {
 	// limit box has no foot band: a value where the template asks for a
 	// pointer made {{if .Stats}} always true and drew an empty one
 	// (review 2026-12-22, RV-M20).
-	pageLacks(t, "New application", out, `sp-box-foot`, `<dt>30 days of mail</dt>`)
+	pageLacks(t, "New application", out, `sp-box-foot`, ` · average `)
 	if got := strings.Count(out, `class="box"`); got != 3 {
 		t.Errorf("%d boxes, want the three parts of the form", got)
 	}

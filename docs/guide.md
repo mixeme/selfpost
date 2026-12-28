@@ -1729,7 +1729,11 @@ with nowhere to send it.
 points at `SELFPOST_HOSTNAME`. The domain page shows the value to publish
 (`10 <hostname>.`) and a check that succeeds when *any* MX host matches this
 server — other MX targets (a primary mail server) are fine; this is how
-backup-MX is meant to work. When SelfPost is the backup of another MX, give it
+backup-MX is meant to work. When an MX points here, the record card carries a
+neutral role tag: `primary MX` when this server's preference is the lowest
+published (alone or tied) and `backup MX` when a lower number belongs to
+another MX, and the value field keeps this server's published preference.
+When SelfPost is the backup of another MX, give it
 a larger number than the primary's: MX records of equal preference are tried
 in no fixed order, so the mail would be shared, not backed up. Use *Re-check DNS* after publishing.
 
@@ -2194,7 +2198,8 @@ the domain limit (or level 1 alone) applies.
 `max_messages` from sending statistics: `ceil(average msg/h × multiplier)`
 over the level-1 window (`RATE_LIMIT_WINDOW_SECONDS`), capped at level 1.
 The panel shows 30-day statistics (total, peak and average msg/h) on the
-domain page; level-1 refusals are not in the send log, so totals
+domain page and as a one-line foot in the Rate limit box on the Domain
+settings and application pages; level-1 refusals are not in the send log, so totals
 under-count strict IP limits. When retention is below 30 days, statistics
 use `min(30, retention)` days. With no traffic in the window, auto stays
 inactive until messages are sent. Auto limits are recalculated every six

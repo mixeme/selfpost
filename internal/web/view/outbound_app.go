@@ -63,9 +63,9 @@ type OutApp struct {
 	Window      string
 	Multiplier  string
 	Rate        AppRateLimit
-	// Stats is the mail of the statistics window, in the foot of the Rate
-	// limit box (the mockup out-app.html): the numbers the limit is set from
-	// sit beside it. nil for the form that adds an application, which has no
+	// Stats is the mail of the statistics window as one phrase in the foot of
+	// the Rate limit box (the mockup out-app.html), matching the domain's Rate
+	// limit card. nil for the form that adds an application, which has no
 	// window to show - a value here made the template's {{if .Stats}} always
 	// true and drew an empty band under the box (review 2026-12-22, RV-M20).
 	Stats *Foot
@@ -183,16 +183,16 @@ func AppRowActions(domainID, id int64, login string) []RowAction {
 
 // WithApplication points an edit form at its application: the POST address and
 // the head's buttons (a new password and delete, each asking first). The mail
-// of the statistics window goes in the foot of the Rate limit box, with the
-// numbers the limit is set from (owner, 2026-12-19: the domain page's column
-// is the last send, so the window's mail moved here).
+// of the statistics window goes in the foot of the Rate limit box as one
+// phrase, the same format as the domain's Rate limit card (owner, 2026-12-28,
+// mockup 7a8af95: "30 days: … · peak …/h · average … msg/h" on one line).
 func (p *OutApp) WithApplication(domainID, id int64, total, peak int64, avg string, days int) *OutApp {
 	own := DomainHref(domainID) + "/applications/" + strconv.FormatInt(id, 10)
 	p.Action = own
-	p.Stats = &Foot{Facts: []Fact{
-		{Label: plural(int64(days), "day", "days") + " of mail", Value: Plain(FormatMessages(total) + " · peak " + FormatCount(peak) + "/h")},
-		{Label: "Average", Value: Plain(avg + " msg/h")},
-	}}
+	p.Stats = &Foot{Text: Rich(
+		plural(int64(days), "day", "days")+": ", Strong(FormatMessages(total)),
+		" · peak ", Strong(FormatCount(peak)+"/h"),
+		" · average ", Strong(avg+" msg/h"))}
 	p.Head.Actions = []Action{
 		{Label: "New password", Icon: "ti-key", Post: own + "/password", Confirm: newPasswordQuestion(p.Head.Title)},
 		{Label: "Delete", Icon: "ti-trash", Post: own + "/delete", Danger: true, Confirm: deleteAppQuestion(p.Head.Title)},
