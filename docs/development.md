@@ -373,10 +373,14 @@ they are.)
    publishes nothing, and its tag is left as it is - the fix goes into the
    next version (`v2.16.2` is one such tag; `2.16.3` is its image).
 
-Push workflow and source changes to **github.com/mixeme/selfpost** before
-tagging — Actions reads that repo, not Gitea.
+Push `main` and tags **only to Gitea** (`origin`) in the normal flow (owner,
+2026-12-29). Never push directly to GitHub routinely and never push a tag to
+both remotes: the Gitea → GitHub push mirror carries commits and tags to
+**github.com/mixeme/selfpost**, and Actions reads GitHub. Pushing an existing
+tag to Gitea after it is already on GitHub can make the mirror start
+`release.yml` again (`v2.16.33`, 2026-12-29).
 
-**Gitea → GitHub tag mirror.** Tags are pushed to Gitea and reach GitHub
+**Gitea → GitHub tag mirror.** Tags are pushed once to Gitea and reach GitHub
 through the push mirror; the mirrored tag push is what starts the build
 (`v2.16.2`, 2026-10-25). Not always: the Gitea host's TLS connection to
 github.com breaks now and then (`TLS connect error ... unexpected eof while
